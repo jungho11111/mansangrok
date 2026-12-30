@@ -66,95 +66,25 @@
   //  아이콘 (순수 SVG — 조선 톤)
   // ══════════════════════════════════════════════════════════
   function unitSvg(role) {
-    switch (role) {
-      case 'hero':
-        return `<svg viewBox="0 0 32 32" fill="none"><ellipse cx="16" cy="11" rx="11" ry="2.6" fill="#201914" stroke="#c5a66e" stroke-width="1"/><rect x="11.5" y="6" width="9" height="5.5" rx="1" fill="#201914" stroke="#c5a66e" stroke-width="1"/><circle cx="16" cy="15.5" r="4.5" fill="#ebd0aa"/><path d="M9 28c1-6 13-6 14 0" fill="#3a6289" stroke="#e8dcc4" stroke-width="1"/></svg>`;
-      case 'spear':
-        return `<svg viewBox="0 0 32 32" fill="none"><path d="M7 27L24 7" stroke="#d5c29c" stroke-width="2"/><polygon points="26,5 21,7 24,10" fill="#dce3e6"/><circle cx="15" cy="16" r="4.5" fill="#ebd0aa"/><path d="M8 28c1-5 13-5 14 0" fill="#354863"/></svg>`;
-      case 'shield':
-        return `<svg viewBox="0 0 32 32" fill="none"><path d="M16 5l9 4v7c0 6-4 9-9 11-5-2-9-5-9-11V9l9-4z" fill="#6b4d2e" stroke="#c5a66e" stroke-width="1.8"/><path d="M16 8v16" stroke="#c5a66e" stroke-width="1.2"/></svg>`;
-      case 'archer':
-        return `<svg viewBox="0 0 32 32" fill="none"><path d="M13 6c7 5 7 15 0 20" stroke="#c5a66e" stroke-width="2.4"/><line x1="13" y1="6" x2="13" y2="26" stroke="#e8dcc4" stroke-width="1"/><line x1="8" y1="16" x2="25" y2="16" stroke="#e8dcc4" stroke-width="1.6"/><polygon points="27,16 22,13.5 22,18.5" fill="#e8dcc4"/></svg>`;
-      case 'gunner':
-        return `<svg viewBox="0 0 32 32" fill="none"><path d="M5 24L18 16" stroke="#96693c" stroke-width="3.4" stroke-linecap="round"/><path d="M15 17.6L27 11" stroke="#5b6167" stroke-width="2.4" stroke-linecap="round"/><circle cx="26.5" cy="11.2" r="2.4" fill="#f0a14a"/><rect x="17" y="13.4" width="3" height="4" fill="#c5a66e"/></svg>`;
-      case 'cannon':
-        return `<svg viewBox="0 0 32 32" fill="none"><rect x="6" y="13" width="18" height="7" rx="2" fill="#2c2a28" stroke="#c5a66e" stroke-width="1.2"/><circle cx="12" cy="22" r="5" fill="#5e4126" stroke="#c5a66e" stroke-width="1.4"/><circle cx="26" cy="14" r="3" fill="#e8a14a"/></svg>`;
-      case 'monk':
-        return `<svg viewBox="0 0 32 32" fill="none"><polygon points="16,5 6,13 26,13" fill="#f2ede1" stroke="#b8a586" stroke-width="1"/><circle cx="16" cy="17" r="4" fill="#ebd0aa"/><path d="M9 28c1-5 13-5 14 0" fill="#d49a3a"/></svg>`;
-      case 'mpmonk':
-        return `<svg viewBox="0 0 32 32" fill="none"><path d="M10 29L15 11" stroke="#4c6a78" stroke-width="2"/><circle cx="17.5" cy="8" r="4.2" fill="#7fe2ff" stroke="#1f78b4" stroke-width="1.4"/><path d="M11 10a6.5 6.5 0 0 1 11 0" stroke="#d9c48c" stroke-width="1.8"/><circle cx="21" cy="4.6" r="1.2" fill="#bdefff"/></svg>`;
-      case 'cavalry':
-        return `<svg viewBox="0 0 32 32" fill="none"><line x1="9" y1="5" x2="9" y2="27" stroke="#c5a66e" stroke-width="1.8"/><path d="M9 6h14l-3 5 3 5H9z" fill="#9b3f32" stroke="#f0d7a2" stroke-width="1"/></svg>`;
-      case 'cart':
-        return `<svg viewBox="0 0 32 32" fill="none"><rect x="6" y="12" width="18" height="10" rx="2" fill="#8b6a43" stroke="#e8dcc4" stroke-width="1"/><circle cx="10" cy="23" r="4" fill="#4f3721" stroke="#c5a66e" stroke-width="1"/><circle cx="20" cy="23" r="4" fill="#4f3721" stroke="#c5a66e" stroke-width="1"/></svg>`;
-      default:
-        return `<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="8" fill="#8c734b"/></svg>`;
-    }
+    // v0.4: Ahri-Studio 병과 문장(cls_*.png) — 역할별 금테 원형 문장
+    const A = window.MSR_ART;
+    const cls = (A && A.ROLE_CREST[role]) || 'cls_infantry';
+    return A ? A.crestTag(cls) : '';
   }
 
   function spotSvg(id) {
-    switch (id) {
-      case 'inn': return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13L12 5l9 8"/><path d="M6 12v8h12v-8"/><path d="M10 20v-5h4v5"/></svg>`;
-      case 'market': return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h16l-2 9H6z"/><path d="M8 10l2-5M16 10l-2-5"/><path d="M9 14h6"/></svg>`;
-      case 'forge': return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19h12"/><path d="M6 19v-4h8v4"/><path d="M13 12l4-7 2 1-3 7"/></svg>`;
-      case 'stall': return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><rect x="9.5" y="9.5" width="5" height="5" fill="currentColor" stroke="none"/></svg>`;
-      case 'post': return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 4v16M4 12h16M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>`;
-      case 'gather': return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19c0-8 5-13 14-14-1 9-6 14-14 14z"/><path d="M5 19l7-7"/></svg>`;
-      case 'gate': return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V11a8 8 0 0 1 16 0v9"/><path d="M8 20v-8a4 4 0 0 1 8 0v8"/><path d="M3 20h18"/></svg>`;
-      default: return '';
-    }
+    // v0.4: Ahri-Studio 지형·건물 아이콘 (camp/coin/attack/merit/village/forest/flag)
+    const A = window.MSR_ART;
+    const name = (A && A.SPOT_ICON[id]) || 'flag';
+    return A ? A.iconTag(name) : '';
   }
 
   // ══════════════════════════════════════════════════════════
   //  교역품 아이콘 (24px 잉크+담채 SVG)
   // ══════════════════════════════════════════════════════════
   function goodIconSvg(id) {
-    const K = '#2b1e13';
-    const S = `fill="none" stroke="${K}" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"`;
-    switch (id) {
-      case 'hongsam':
-        return `<svg viewBox="0 0 24 24" ${S}><path d="M12 8c-1.9 0-3.1-1.4-3.1-3.1C8.9 3.3 10.2 2.2 12 2.2s3.1 1.1 3.1 2.7C15.1 6.6 13.9 8 12 8z" fill="#c98a54"/><path d="M10.5 8.2c-.7 2.6-.3 4.6-1.5 6.7-.6 1.1-1.4 2-2.3 2.9M13.5 8.2c.3 2.4 1.1 4 1.2 6.2.1 1.4-.2 2.5-.5 3.4M12 8.3v8.6"/><path d="M12 5.4c1.5-1.9 3.1-2.6 4.9-2.3-.4 1.7-1.6 2.7-3.5 2.9M12 5.4C10.6 3.7 9.1 3.2 7.5 3.5c.3 1.5 1.4 2.3 3 2.5" fill="#4f7d58" stroke-width="1"/></svg>`;
-      case 'sansam':
-        return `<svg viewBox="0 0 24 24" ${S}><path d="M12 9.4c-2 0-3.2-1.3-3.2-2.9C8.8 4.9 10.2 3.8 12 3.8s3.2 1.1 3.2 2.7c0 1.6-1.2 2.9-3.2 2.9z" fill="#ead7b0"/><path d="M10.7 9.6c-.8 2.4-.2 4.2-1.7 6.2-.8 1-1.8 1.8-2.6 2.8M13.3 9.6c.5 2.3 1.4 3.9 1.3 6-.1 1.5-.6 2.4-.9 3.3M12 9.7v8"/><circle cx="12" cy="2.4" r="1.1" fill="#9b3f32"/><path d="M12 6c1.4-1.5 2.8-2 4.6-1.8-.3 1.5-1.4 2.4-3.2 2.5M12 6c-1.3-1.3-2.6-1.7-4.1-1.5.3 1.3 1.3 2 2.8 2.2" fill="#4f7d58" stroke-width="1"/></svg>`;
-      case 'silk':
-        return `<svg viewBox="0 0 24 24" ${S}><rect x="3" y="6" width="18" height="5.4" rx="2.7" fill="#b9567a"/><path d="M7 6v5.4M12 6v5.4M17 6v5.4" stroke-width=".9"/><rect x="5" y="12.6" width="14" height="5.2" rx="2.6" fill="#d8b25a"/><path d="M9 12.6v5.2M14 12.6v5.2" stroke-width=".9"/><path d="M3.4 19.2c3-.9 5.4.8 8.6.1 2.5-.5 5 .4 8.6-.3" stroke="#7a2a3f"/></svg>`;
-      case 'celadon':
-        return `<svg viewBox="0 0 24 24" ${S}><path d="M10 2.8h4l-.5 2.6c2.3 1 3.5 3 3.5 5.8 0 4.5-1.5 7.2-2.6 9H9.6c-1.1-1.8-2.6-4.5-2.6-9 0-2.8 1.2-4.8 3.5-5.8L10 2.8z" fill="#8fb8a4"/><path d="M7.4 12c1.6.9 7.6.9 9.2 0" stroke-width=".9"/><path d="M8.6 16.4c2 .7 4.8.7 6.8 0" stroke-width=".9"/></svg>`;
-      case 'herbs':
-        return `<svg viewBox="0 0 24 24" ${S}><path d="M7 10.6c0-2 2.2-3.4 5-3.4s5 1.4 5 3.4c0 1.2-.7 1.9-.7 2.9 0 2.3 1 4.6.4 6.6-.5 1.4-2.3 1.9-4.7 1.9s-4.2-.5-4.7-1.9c-.6-2 .4-4.3.4-6.6 0-1-.7-1.7-.7-2.9z" fill="#c7a26a"/><path d="M8.4 10.4c2.4 1.2 4.8 1.2 7.2 0" stroke="#7a4b24"/><path d="M12 7.2c-.4-2 .4-3.4 2-4.4M11.8 5.6c-1.4-.6-2.4-.2-3.2.8" stroke="#4f7d58"/></svg>`;
-      case 'jade':
-        return `<svg viewBox="0 0 24 24" ${S}><circle cx="12" cy="9.4" r="6.2" fill="#7fae8c"/><circle cx="12" cy="9.4" r="2.4" fill="#efe1c4"/><path d="M12 15.8v3.4" stroke="#9b3f32"/><path d="M10.6 19.2h2.8l1.4 2.6h-5.6z" fill="#9b3f32"/></svg>`;
-      case 'sword':
-        return `<svg viewBox="0 0 24 24" ${S}><path d="M19.6 3.4l1 1c.6.6.6 1.5 0 2.1L9.8 17.3l-3.1-3.1L17.5 3.4c.6-.6 1.5-.6 2.1 0z" fill="#dfe3e4"/><path d="M5.6 13.2l5.2 5.2"/><path d="M6.6 15.4l-2.4 2.4M4.2 17.8l2.2 2.2" stroke="#8a5a2a"/><path d="M3.2 20.8c.6-1.4 1.4-2.4 2.4-3.2" stroke="#9b3f32" stroke-width="2.2"/></svg>`;
-      case 'spice':
-        return `<svg viewBox="0 0 24 24" ${S}><path d="M5.4 18.6l7-12.4 3 1.8-7 12.4z" fill="#a5622f"/><path d="M10.2 19.4L17 7l2.8 1.6-6.8 12.4z" fill="#c07c3e"/><path d="M13.4 20.2l4.6-8.2 2.4 1.4-4.6 8.2z" fill="#8a4b22"/><path d="M7.8 9.2l2.8 1.8M12.2 9.4l2.6 1.6M15.6 11.6l2.2 1.4" stroke-width=".9"/></svg>`;
-      case 'salt':
-        return `<svg viewBox="0 0 24 24" ${S}><path d="M3.4 19.6c2.2-4.2 5-7.4 8.6-7.4s6.4 3.2 8.6 7.4c-5.2 1.4-12 1.4-17.2 0z" fill="#f1ece0"/><path d="M9 13.4l1.6-2.2 1.4 2.6M13.6 12.8l1.8-2 1.2 2.8" stroke-width=".9"/><path d="M19 5.4v2.2M17.9 6.5h2.2M5.2 8.4v1.6M4.4 9.2h1.6" stroke="#8a7a5a" stroke-width=".9"/></svg>`;
-      case 'iron':
-        return `<svg viewBox="0 0 24 24" ${S}><path d="M3.4 15.6l4-5.2h9.2l4 5.2-1.4 3.6H4.8z" fill="#6f747a"/><path d="M7.4 10.4l-1.4 5.2h12l-1.4-5.2" stroke-width=".9"/><path d="M9 10.4V8.2h6v2.2" fill="#8b9096"/></svg>`;
-      case 'hanji':
-        return `<svg viewBox="0 0 24 24" ${S}><path d="M5 3.6h11l3 3v13.8H5z" fill="#efe3c8"/><path d="M16 3.6v3h3" stroke-width=".9"/><path d="M8 9h8M8 12h8M8 15h5" stroke-width=".9"/><path d="M18.6 14.6l-5.4 5.4-2.4.6.6-2.4 5.4-5.4z" fill="#5a3d24"/></svg>`;
-      case 'tea':
-        return `<svg viewBox="0 0 24 24" ${S}><circle cx="12" cy="14" r="7.2" fill="#8a6a3c"/><circle cx="12" cy="14" r="4.4" fill="#a98550" stroke-width=".9"/><path d="M12 11.8v4.4M9.8 14h4.4" stroke-width=".9"/><path d="M9 5.4c-1 1.2.8 1.8-.2 3M12 4.6c-1 1.2.8 1.8-.2 3M15 5.4c-1 1.2.8 1.8-.2 3" stroke="#6e5a40"/></svg>`;
-      case 'silver':
-        return `<svg viewBox="0 0 24 24" ${S}><path d="M3.4 13.4c2.6-2.6 4.8-3.8 8.6-3.8s6 .6 8.6 3.8c-1.4 2.6-4.4 4.4-8.6 4.4s-7.2-1.8-8.6-4.4z" fill="#cfd3d6"/><path d="M7.4 13.4c1.4-1 2.8-1.4 4.6-1.4s3.2.4 4.6 1.4" stroke-width=".9"/><path d="M8 6.2c2.6-1 5.4-1 8 0" stroke="#8a949a" stroke-width=".9"/></svg>`;
-      case 'linen':
-        return `<svg viewBox="0 0 24 24" ${S}><path d="M4 8.4c2.6-1.6 13.4-1.6 16 0v10.2c-2.6 1.6-13.4 1.6-16 0z" fill="#e6dcc2"/><path d="M4 8.4l2.4 2.2h11.2L20 8.4M6.4 10.6v8.6M17.6 10.6v8.6" stroke-width=".9"/><circle cx="12" cy="4.6" r="2.2" fill="#f4efe2"/><path d="M9.8 4.6c1.4-1 3-1 4.4 0" stroke-width=".9"/></svg>`;
-      case 'porcelain':
-        return `<svg viewBox="0 0 24 24" ${S}><path d="M9.6 3h4.8l-.8 2.4c2.2 1 3.4 3 3.4 5.9 0 4.4-1.4 7-2.4 9.2H9.4c-1-2.2-2.4-4.8-2.4-9.2 0-2.9 1.2-4.9 3.4-5.9L9.6 3z" fill="#f4efe4"/><path d="M8.2 9.8c2.2 1 5.4 1 7.6 0" stroke="#3a5f8a" stroke-width="1.1"/><path d="M8.6 12c2 1 4.8 1 6.8 0" stroke="#3a5f8a" stroke-width=".8"/></svg>`;
-      case 'pearl':
-        return `<svg viewBox="0 0 24 24" ${S}><path d="M3.6 13.6c2.6-4.2 5.4-6 8.4-6s5.8 1.8 8.4 6c-1.6 3.6-4.6 5.8-8.4 5.8s-6.8-2.2-8.4-5.8z" fill="#9a8f82"/><path d="M5.4 13.2c2.2-2.6 4.4-3.8 6.6-3.8s4.4 1.2 6.6 3.8" stroke-width=".9"/><circle cx="12" cy="11.4" r="3.1" fill="#f6f1e6"/><circle cx="11.2" cy="10.5" r=".9" fill="#fff"/></svg>`;
-      case '_junk':
-        return `<svg viewBox="0 0 24 24" ${S}><path d="M4 8l8-4 8 4v8l-8 4-8-4z" fill="#c2a878"/><path d="M4 8l8 4 8-4M12 12v8" stroke-width=".9"/></svg>`;
-      case '_forge':
-        return `<svg viewBox="0 0 24 24" ${S}><path d="M4 19h13"/><path d="M6 19v-4h9v4" fill="#7a6244"/><path d="M13 12l4-7 2.4 1.2-3.4 7z" fill="#9aa0a6"/><path d="M17 5l1-2" stroke="#e8a14a" stroke-width="1.8"/></svg>`;
-      case '_hire':
-        return `<svg viewBox="0 0 24 24" ${S}><circle cx="12" cy="8" r="3.6" fill="#e9d3ae"/><path d="M5 21c.8-4.6 3.4-7 7-7s6.2 2.4 7 7" fill="#3a6289"/><path d="M4.4 9.4c1-3.2 3.4-5 7.6-5s6.6 1.8 7.6 5" stroke="#c5a66e"/></svg>`;
-      case '_stall':
-        return `<svg viewBox="0 0 24 24" ${S}><path d="M4 9h16l-2 10H6z" fill="#c9a25c"/><path d="M8 9l2-5M16 9l-2-5"/><path d="M9 13h6" /></svg>`;
-      default:
-        return `<svg viewBox="0 0 24 24" ${S}><rect x="4" y="5" width="16" height="14" rx="2" fill="#d8c7a5"/></svg>`;
-    }
+    // v0.4: 교역품 16종은 새로 그린 회화 아이콘(assets/art/goods/*.png), 잡템·재료·단련·고용·좌판은 킷 아이콘
+    return window.MSR_ART ? window.MSR_ART.goodIconTag(id) : '';
   }
 
 
@@ -247,7 +177,8 @@
     marketCityId: 'hanyang',
     viewCityId: 'hanyang',
     lastOutcome: null,
-    goodsScroll: 0
+    goodsScroll: 0,
+    stallKey: null, stallQty: 1, stallPrice: 0
   };
 
   function saveCh() { if (App.ch) { try { localStorage.setItem(slotKey(meta.server, App.slotIdx), JSON.stringify(App.ch)); } catch (e) { /* ignore */ } } }
@@ -278,12 +209,24 @@
     }, ms == null ? 190 : ms);
   }
 
+  // 안내 힌트 필: 화면에 들어온 뒤 몇 초 지나면 자동으로 사라져 건물 명패를 가리지 않는다
+  const hintTimers = {};
+  function flashHints() {
+    document.querySelectorAll('.place-hint').forEach(el => {
+      el.classList.remove('is-faded');
+      const key = el.id || 'hint';
+      clearTimeout(hintTimers[key]);
+      hintTimers[key] = setTimeout(() => el.classList.add('is-faded'), 4200);
+    });
+  }
+
   // ══════════════════════════════════════════════════════════
   //  ENGINES
   // ══════════════════════════════════════════════════════════
   const town = new window.MSR_TownEngine($('townCanvas'), $('townMinimap'), {
     onSpot: (id) => handleTownSpot(id),
-    sfx: playSfx
+    sfx: playSfx,
+    dockHeightPx: () => { const d = $('townQuickDock'); return d ? Math.max(54, Math.round(d.getBoundingClientRect().height) + 14) : 62; }
   });
   const field = new window.MSR_FieldEngine($('fieldCanvas'), $('fieldMinimap'), {
     onEncounter: (packIdx) => { fadeThrough(() => startBattle(packIdx)); },
@@ -298,8 +241,31 @@
     getUpgrades: () => (App.ch ? App.ch.upgrades : {}),
     getLevel: () => (App.ch ? App.ch.level : 1),
     onOutcome: (res, packIdx) => handleBattleOutcome(res, packIdx),
-    onState: (snap) => updateBattleHud(snap)
+    onState: (snap) => updateBattleHud(snap),
+    onCutin: (skillId) => showCutin(skillId)
   });
+
+  // ══════════════════════════════════════════════════════════
+  //  스킬 컷인 (cut_ally 붓 배너 + crit_bg + 초상화)
+  // ══════════════════════════════════════════════════════════
+  const CUTIN = {
+    barrage: { name: '포격', kicker: '화포수 · 중화기', pf: 'cannon', crit: 'crit_bg_1' },
+    mpheal: { name: '기력 회복', kicker: '산수술사 · 도술', pf: 'mpmonk', crit: 'crit_bg_2' },
+    heal: { name: '치유진', kicker: '산승 · 범위 치유', pf: 'monk', crit: 'crit_bg_3' },
+    rally: { name: '일제 사격', kicker: '주인공 · 지휘', pf: 'hero', crit: 'crit_burst' }
+  };
+  let cutinTimer = null;
+  function showCutin(skillId) {
+    const def = CUTIN[skillId]; const el = $('skillCutin'); if (!def || !el) return;
+    const nm = $('cutName'), kk = $('cutKicker'), pf = $('cutPortrait'), cr = $('cutCrit');
+    if (nm) nm.textContent = def.name;
+    if (kk) kk.textContent = def.kicker;
+    if (pf) pf.src = window.MSR_ART.rolePortraitPath(def.pf);
+    if (cr) cr.src = window.MSR_ART.ui(def.crit);
+    el.classList.add('is-on');
+    clearTimeout(cutinTimer);
+    cutinTimer = setTimeout(() => el.classList.remove('is-on'), 1100);
+  }
 
   // ══════════════════════════════════════════════════════════
   //  BOOT FLOW
@@ -360,6 +326,7 @@
               <span class="slot-num">슬롯 ${i + 1} · ${meta.lastSlot === i ? '최근 접속' : '캐릭터'}</span>
               <span class="slot-nation" style="--nc:${nat.color}">${nat.seal} ${esc(nat.name)}</span>
             </div>
+            <div class="slot-pf"><img class="slot-pf-img" src="${window.MSR_ART.portraitPath(window.MSR_ART.NATION_HERO[c.nation] || 'hero_joseon')}" alt=""><i class="slot-pf-ring"></i></div>
             <div class="slot-name">${esc(c.nick)}</div>
             <div class="slot-meta">Lv.${c.level || 1} · 신용 ${cl}급 ${creditName(cl)} · ${fmt(c.gold || 0)}냥</div>
             <div class="slot-sub">${esc(nat.hub)} 상단 · 모든 국적이 한양에서 시작</div>
@@ -384,7 +351,7 @@
   function renderNationPicker() {
     $('nationPicker').innerHTML = D.nations.map(n => `
       <button type="button" class="nation-card ${App.creatingNation === n.id ? 'is-selected' : ''}" data-nation="${n.id}">
-        <span class="nation-seal" style="--nc:${n.color}">${n.seal}</span>
+        <span class="nation-pf"><img class="nation-pf-img" src="${window.MSR_ART.portraitPath(window.MSR_ART.NATION_HERO[n.id] || 'hero_joseon')}" alt=""><i class="nation-pf-ring"></i></span>
         <span class="nation-info">
           <span class="nation-name">${esc(n.name)}</span>
           <span class="nation-motto">${esc(n.motto)} · ${esc(n.element)}</span>
@@ -498,6 +465,7 @@
     App.exTab = 'goods'; App.qty = 1; App.range = '1h';
     App.exSel = { good: 'hongsam', junk: null, upgrade: D.upgrades[0].id, hire: D.mercenaries[0].id };
     App.sheet = { kind: null, innTab: 'squad', innNation: 'joseon', gJob: 'herb', gZone: 'z1' };
+    App.stallKey = null; App.stallQty = 1; App.stallPrice = 0;
     if (!App.ch.cityId) App.ch.cityId = 'hanyang';
     if (App.ch.packIdx == null) App.ch.packIdx = 0;
     App.selectedCityId = App.ch.cityId;
@@ -557,6 +525,7 @@
     if (name === 'exchange') renderExchange();
     if (name === 'city') renderCity();
     updateHud();
+    if (name === 'town' || name === 'field') flashHints();
     if (name === 'town') $('townPlaceName').textContent = '한양 · 장시 거리';
     if (name === 'field') { const z = $('fieldZoneName'); if (z) z.textContent = field.zoneLabel(); }
   }
@@ -644,8 +613,8 @@
         <p class="city-desc">${esc(city.desc)}</p>
         <div class="city-actions">
           <button type="button" class="btn-jade" id="btnCityMarket">${esc(city.name)} 장시 열기</button>
-          ${city.id === 'hanyang' ? '<button type="button" id="btnCityTown">한양 마을 들어가기</button>' : ''}
-          <button type="button" id="btnCityMap">월드맵으로</button>
+          ${city.id === 'hanyang' ? '<button type="button" class="btn-jade" id="btnCityTown">한양 마을 들어가기</button>' : ''}
+          <button type="button" class="a-btn" id="btnCityMap">월드맵으로</button>
         </div>
       </div>
       <div class="city-card">
@@ -661,7 +630,7 @@
       <div class="city-card">
         <h4>교역 차익 한눈에</h4>
         <div class="arb-list">
-          ${arb.map(a => `<div class="arb-row"><span class="arb-good">${esc(a.name)}</span><span class="arb-route">${fmt(a.buy)}냥 매입 → ${esc(a.sellCity)} ${fmt(a.sell)}냥</span><span class="arb-gain ${a.gain > 0 ? 'is-up' : ''}">${a.gain > 0 ? '+' : ''}${a.gain}%</span></div>`).join('')}
+          ${arb.map(a => `<div class="arb-row"><span class="arb-good">${esc(a.name)}</span><span class="arb-route">${fmt(a.buy)}냥 매입 → ${esc(a.sellCity)} ${fmt(a.sell)}냥</span><span class="arb-gain ${a.gain > 0 ? 'is-up' : ''}"><img class="delta-ic" src="assets/ui/arrow_${a.gain > 0 ? 'up' : 'down'}.png" alt="">${a.gain > 0 ? '+' : ''}${a.gain}%</span></div>`).join('')}
         </div>
         <div class="city-note">특산품을 싸게 사서 수요 도시로 실어 가면 차익이 납니다. 도시 사이는 <b>월드맵</b>에서 도로를 따라 걸어 옮겨 다닙니다.</div>
       </div>`;
@@ -713,7 +682,7 @@
         return `
           <div class="squad-card ${isMp ? 'is-support' : ''} ${isHeal ? 'is-heal' : ''}">
             <div class="squad-card-top">
-              <span class="squad-ic">${unitSvg(u.role)}</span>
+              <span class="squad-ic"><img class="squad-pf-img" src="${window.MSR_ART.rolePortraitPath(u.role)}" alt=""><i class="squad-pf-ring"></i></span>
               <span style="min-width:0">
                 <span class="squad-name">${i + 1}. ${esc(u.name)}</span><br>
                 <span class="squad-tag">${esc(u.roleTag || u.label)}</span>
@@ -741,6 +710,7 @@
       html += '<div class="roster-grid">' + nat.mercs.map(m => `
         <div class="roster-card ${m.promote ? 'is-promote' : ''}">
           <div class="roster-top">
+            <img class="crest-ic" src="assets/ui/${window.MSR_ART.crestForTag(m.tag)}.png" alt="">
             <span class="roster-name">${esc(m.name)}</span>
             <span class="el-chip">${esc(m.el)}</span>
           </div>
@@ -1003,7 +973,7 @@
             <span class="good-ic">${goodIconSvg(g.id)}</span>
             <span class="good-main">
               <span class="good-top"><span class="good-name">${esc(g.name)}</span>${qty > 0 ? `<span class="good-qty">×${qty}</span>` : ''}</span>
-              <span class="good-price-row"><span>${fmt(cur)}</span><span class="${up ? 'delta-up' : 'delta-down'}">${up ? '▲' : '▼'}${Math.abs(pct)}%</span></span>
+              <span class="good-price-row"><span>${fmt(cur)}</span><span class="${up ? 'delta-up' : 'delta-down'}"><img class="delta-ic" src="assets/ui/arrow_${up ? 'up' : 'down'}.png" alt="">${Math.abs(pct)}%</span></span>
             </span>
             ${tag !== 'neutral' ? `<span class="good-tag is-${tag}">${tag === 'specialty' ? '특산' : '수요'}</span>` : ''}
           </button>`;
@@ -1028,7 +998,7 @@
           </div>
           <div class="ex-good-price">
             <b>${fmt(cur)}냥</b>
-            <span class="${isUp ? 'delta-up' : 'delta-down'}">${isUp ? '+' : ''}${diffPct}%</span>
+            <span class="${isUp ? 'delta-up' : 'delta-down'}"><img class="delta-ic" src="assets/ui/arrow_${isUp ? 'up' : 'down'}.png" alt="">${isUp ? '+' : ''}${diffPct}%</span>
           </div>
         </div>
         <div class="ex-good-desc">${esc(g.desc)}</div>
@@ -1068,7 +1038,7 @@
         const unit = Math.round(j.value * (1 + bonus / 100));
         return `
           <button type="button" class="good-card ${j.id === App.exSel.junk ? 'is-selected' : ''} ${j.qty <= 0 ? 'is-dim' : ''}" data-act="sel-junk" data-jid="${j.id}">
-            <span class="good-ic">${goodIconSvg('_junk')}</span>
+            <span class="good-ic">${goodIconSvg(j.id)}</span>
             <span class="good-main">
               <span class="good-top"><span class="good-name">${esc(j.name)}</span><span class="good-qty">×${j.qty}</span></span>
               <span class="good-price-row"><span>${fmt(unit)}냥</span><span class="delta-up">+${bonus}%</span></span>
@@ -1079,7 +1049,7 @@
       const selUnit = Math.round(sel.value * (1 + bonus / 100));
       detail.innerHTML = `
         <div class="ex-good-head">
-          <span class="good-ic is-lg">${goodIconSvg('_junk')}</span>
+          <span class="good-ic is-lg">${goodIconSvg(sel.id)}</span>
           <div class="ex-good-title"><h3>${esc(sel.name)}</h3><span class="good-tag is-specialty is-wide">상재 잡템 · +${bonus}%</span></div>
           <div class="ex-good-price"><b>${fmt(selUnit)}냥</b><span class="delta-up">기본 ${fmt(sel.value)}냥</span></div>
         </div>
@@ -1130,7 +1100,7 @@
         const hired = !!ch.hires[m.id];
         return `
           <button type="button" class="good-card ${m.id === App.exSel.hire ? 'is-selected' : ''}" data-act="sel-hire" data-hid="${m.id}">
-            <span class="good-ic">${goodIconSvg('_hire')}</span>
+            <span class="good-ic"><img class="good-img" src="assets/art/portraits/${m.id === 'hire_cavalry' ? 'hire_cavalry' : 'hire_monk'}.png" alt=""></span>
             <span class="good-main">
               <span class="good-top"><span class="good-name">${esc(m.name)}</span><span class="good-qty">${hired ? '합류' : esc(m.tier)}</span></span>
               <span class="good-price-row"><span>${hired ? '상단 소속' : `${fmt(m.cost)}냥`}</span></span>
@@ -1141,7 +1111,7 @@
       const hired = !!ch.hires[m.id];
       detail.innerHTML = `
         <div class="ex-good-head">
-          <span class="good-ic is-lg">${goodIconSvg('_hire')}</span>
+          <span class="good-ic is-lg"><img class="good-img" src="assets/art/portraits/${m.id === 'hire_cavalry' ? 'hire_cavalry' : 'hire_monk'}.png" alt=""></span>
           <div class="ex-good-title"><h3>${esc(m.name)}</h3><span class="good-tag is-demand is-wide">${esc(m.tier)}</span></div>
           <div class="ex-good-price"><b>${hired ? '고용 완료' : `${fmt(m.cost)}냥`}</b></div>
         </div>
@@ -1156,7 +1126,7 @@
       head.innerHTML = `<span>내 좌판</span><span class="sub">등록 ${listings.length}건</span>`;
       grid.innerHTML = listings.length ? listings.map(l => `
         <div class="good-card is-listing">
-          <span class="good-ic">${goodIconSvg(l.kind === 'good' ? l.itemId : '_stall')}</span>
+          <span class="good-ic">${goodIconSvg(l.kind === 'good' ? l.itemId : (l.kind === 'junk' ? l.itemId : '_stall'))}</span>
           <span class="good-main">
             <span class="good-top"><span class="good-name">${esc(listingName(l))}</span><span class="good-qty">×${l.qty}</span></span>
             <span class="good-price-row"><span>${fmt(l.price)}냥</span></span>
@@ -1165,6 +1135,16 @@
         </div>`).join('') : `<div class="good-card is-dim" style="grid-column:1/-1"><span class="good-main"><span class="good-name">올린 물건이 없습니다</span><span class="good-sub">오른쪽에서 품목을 골라 좌판에 올려 보세요.</span></span></div>`;
 
       const opts = ownedItemOptions();
+      if (!opts.find(o => o.key === App.stallKey)) {
+        App.stallKey = opts.length ? opts[0].key : null;
+        App.stallQty = 1;
+        App.stallPrice = 0;
+      }
+      const selOpt = opts.find(o => o.key === App.stallKey) || null;
+      if (selOpt) {
+        App.stallQty = Math.max(1, Math.min(selOpt.qty, App.stallQty || 1));
+        if (!App.stallPrice) App.stallPrice = selOpt.hint;
+      }
       const inv = Object.keys(ch.inventory).filter(k => ch.inventory[k] > 0).length;
       const mats = Object.keys(ch.materials || {}).filter(k => ch.materials[k] > 0).length;
       const junks = Object.keys(ch.junk || {}).filter(k => ch.junk[k] > 0).length;
@@ -1176,16 +1156,33 @@
         </div>
         <div class="ex-good-desc">좌판에는 아직 다른 상인의 물건이 없습니다. 내 물건을 올려 값을 매겨 두는 것만 할 수 있고, 실제로 팔리지는 않습니다.</div>
         ${opts.length ? `
+        <div class="stall-pick-wrap">
+          <div class="g-preview-head" style="margin-top:0"><span>올릴 품목 고르기</span><span class="stall-pick-sel">${selOpt ? `${esc(selOpt.name)} · ${esc(selOpt.kindLabel)} · 보유 ×${selOpt.qty}` : ''}</span></div>
+          <div class="stall-pick-grid" role="listbox" aria-label="좌판에 올릴 품목">
+            ${opts.map(o => `
+              <button type="button" role="option" aria-selected="${o.key === App.stallKey}" class="stall-pick ${o.key === App.stallKey ? 'is-selected' : ''}" data-act="stall-pick" data-key="${o.key}" aria-label="${esc(o.name)} ×${o.qty}">
+                <span class="stall-pick-ic">${goodIconSvg(o.itemId)}</span>
+                <span class="stall-pick-name">${esc(o.name)}</span>
+                <span class="stall-pick-qty">×${o.qty}</span>
+              </button>`).join('')}
+          </div>
+        </div>
         <div class="stall-form">
-          <div><label for="stallItem">품목</label><select id="stallItem">${opts.map(o => `<option value="${o.key}">${esc(o.label)}</option>`).join('')}</select></div>
-          <div><label for="stallQty">수량</label><input id="stallQty" type="number" min="1" step="1" value="1"></div>
-          <div><label for="stallPrice">희망가(냥)</label><input id="stallPrice" type="number" min="1" step="10" value="${opts[0].hint}"></div>
-          <div><button type="button" class="btn-jade" data-act="stall-register">좌판에 올리기</button></div>
+          <div class="stall-qty-box"><label>수량</label>
+            <div class="stepper compact">
+              <button type="button" data-act="stall-qty-minus" aria-label="수량 줄이기">−</button>
+              <div class="stepper-val">×${App.stallQty}</div>
+              <button type="button" data-act="stall-qty-plus" aria-label="수량 늘리기">+</button>
+            </div>
+          </div>
+          <div class="stall-price-box"><label for="stallPrice">희망가(냥)</label><input id="stallPrice" type="number" inputmode="numeric" min="1" step="10" value="${App.stallPrice || (selOpt ? selOpt.hint : 1)}"></div>
+          <div class="stall-go"><button type="button" class="btn-jade a-btn" data-act="stall-register">좌판에 올리기 (${fmt((App.stallPrice || (selOpt ? selOpt.hint : 0)) * App.stallQty)}냥)</button></div>
         </div>` : `<p class="ex-note">좌판에 올릴 수 있는 보유 품목이 없습니다. 사냥·채집·교역으로 물건을 모은 뒤 다시 시도하세요.</p>`}
         <div class="ex-kv"><span>보유 자산</span><span>교역품 ${inv}종 · 채집 재료 ${mats}종 · 상재 잡템 ${junks}종</span></div>`;
     }
     head.scrollTop = 0;
     grid.scrollTop = prevScroll;
+    detail.scrollTop = 0;
     updateCenterTitle();
   }
 
@@ -1197,9 +1194,9 @@
   }
   function ownedItemOptions() {
     const ch = App.ch; const out = [];
-    D.goods.forEach(g => { const q = ch.inventory[g.id] || 0; if (q > 0) out.push({ key: `good:${g.id}`, label: `${g.name} ×${q} (교역품)`, hint: Math.round(cityPrice(ch.cityId || 'hanyang', g.id)) }); });
-    Object.keys(D.materials).forEach(k => { const q = (ch.materials || {})[k] || 0; if (q > 0) out.push({ key: `mat:${k}`, label: `${D.materials[k].name} ×${q} (채집 재료)`, hint: D.materials[k].value }); });
-    D.junkItems.forEach(j => { const q = (ch.junk || {})[j.id] || 0; if (q > 0) out.push({ key: `junk:${j.id}`, label: `${j.name} ×${q} (상재 잡템)`, hint: j.value }); });
+    D.goods.forEach(g => { const q = ch.inventory[g.id] || 0; if (q > 0) out.push({ key: `good:${g.id}`, itemId: g.id, kind: 'good', name: g.name, kindLabel: '교역품', qty: q, label: `${g.name} ×${q} (교역품)`, hint: Math.round(cityPrice(ch.cityId || 'hanyang', g.id)) }); });
+    Object.keys(D.materials).forEach(k => { const q = (ch.materials || {})[k] || 0; if (q > 0) out.push({ key: `mat:${k}`, itemId: k, kind: 'mat', name: D.materials[k].name, kindLabel: '채집 재료', qty: q, label: `${D.materials[k].name} ×${q} (채집 재료)`, hint: D.materials[k].value }); });
+    D.junkItems.forEach(j => { const q = (ch.junk || {})[j.id] || 0; if (q > 0) out.push({ key: `junk:${j.id}`, itemId: j.id, kind: 'junk', name: j.name, kindLabel: '상재 잡템', qty: q, label: `${j.name} ×${q} (상재 잡템)`, hint: j.value }); });
     return out;
   }
 
@@ -1312,11 +1309,26 @@
       saveCh(); playSfx('horn'); toast(`${m.name} 합류! (12기 고정 편성)`);
       updateHud(); renderExchange(); return;
     }
+    if (act === 'stall-pick') {
+      const pi = $('stallPrice'); if (pi) App.stallPrice = Math.max(0, parseInt(pi.value, 10) || 0);
+      const opt = ownedItemOptions().find(o => o.key === el.dataset.key);
+      if (!opt) return;
+      App.stallKey = opt.key; App.stallQty = 1; App.stallPrice = opt.hint;
+      playSfx('click'); renderExchange(); return;
+    }
+    if (act === 'stall-qty-minus' || act === 'stall-qty-plus') {
+      const pi = $('stallPrice'); if (pi) App.stallPrice = Math.max(0, parseInt(pi.value, 10) || 0);
+      const opt = ownedItemOptions().find(o => o.key === App.stallKey);
+      const maxQ = opt ? opt.qty : 1;
+      App.stallQty = Math.max(1, Math.min(maxQ, (App.stallQty || 1) + (act === 'stall-qty-plus' ? 1 : -1)));
+      playSfx('click'); renderExchange(); return;
+    }
     if (act === 'stall-register') {
-      const key = $('stallItem') ? $('stallItem').value : '';
-      const qty = Math.max(1, parseInt(($('stallQty') || {}).value, 10) || 1);
+      const key = App.stallKey || '';
+      const opt = ownedItemOptions().find(o => o.key === key);
+      const qty = Math.max(1, Math.min(opt ? opt.qty : 1, App.stallQty || 1));
       const price = Math.max(1, parseInt(($('stallPrice') || {}).value, 10) || 0);
-      if (!key) return;
+      if (!key || !opt) return;
       const [kind, itemId] = key.split(':');
       let have = 0;
       if (kind === 'good') have = ch.inventory[itemId] || 0;
@@ -1439,6 +1451,7 @@
     App.lastOutcome = res;
     ch.packIdx = packIdx;
     const banner = $('battleBanner'), seal = $('bannerSeal'), title = $('bannerTitle'), desc = $('bannerDesc'), rew = $('bannerRewards');
+    const sealImg = $('bannerSealImg'), sealText = seal.querySelector('.banner-seal-text');
     const btnRetry = $('btnRetry'), btnHunt = $('btnContinueHunt'), btnTown = $('btnReturnTown');
     ch.stats.battles = (ch.stats.battles || 0) + 1;
     banner.classList.add('is-open');
@@ -1454,7 +1467,7 @@
       ch.stats.earned = (ch.stats.earned || 0) + pack.reward;
       const ups = gainXp(pack.xp);
       saveCh(); updateHud();
-      seal.textContent = '勝'; seal.classList.remove('is-lose');
+      if (sealText) sealText.textContent = '勝'; seal.classList.remove('is-lose'); if (sealImg) sealImg.src = 'assets/ui/stamp_win.png';
       title.textContent = `${pack.name} 승리`;
       const junkText = Object.keys(gained).map(id => `${(D.junkItems.find(x => x.id === id) || { name: id }).name}×${gained[id]}`).join(', ');
       desc.textContent = `${pack.foe}을 물리쳤습니다. 상재 잡템(${junkText})과 냥·신용도·경험치를 획득했습니다.`;
@@ -1468,7 +1481,7 @@
       rew.innerHTML = chips.join('');
       btnRetry.style.display = 'none'; btnHunt.style.display = ''; btnTown.style.display = '';
     } else {
-      seal.textContent = '敗'; seal.classList.add('is-lose');
+      if (sealText) sealText.textContent = '敗'; seal.classList.add('is-lose'); if (sealImg) sealImg.src = 'assets/ui/stamp_lose.png';
       title.textContent = '부대 퇴각';
       desc.textContent = '산수술사의 기력 회복과 산승의 치유를 아껴 쓰고, 포격은 몰린 적에게 떨어뜨려 보세요. 대장간·주막에서 단련과 고용을 끝내고 다시 도전!';
       rew.innerHTML = '';
@@ -1506,11 +1519,11 @@
     if (strip.children.length !== snap.units.length) {
       strip.innerHTML = snap.units.map(u => `
         <button type="button" class="unit-slot" data-uid="${u.id}" aria-label="${esc(u.label)}">
-          <div class="unit-slot-icon">${unitSvg(u.role)}</div>
+          <span class="unit-pf"><img class="unit-pf-img" src="${window.MSR_ART.rolePortraitPath(u.role)}" alt=""><i class="unit-pf-frame"></i></span>
           <span class="unit-slot-name">${esc(u.label)}</span>
           <div class="mini-bars">
             <div class="bar-track"><div class="bar-fill-hp" style="width:100%"></div></div>
-            <div class="bar-track"><div class="bar-fill-mp" style="width:100%"></div></div>
+            <div class="bar-track mp"><div class="bar-fill-mp" style="width:100%"></div></div>
           </div>
         </button>`).join('');
     }

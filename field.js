@@ -108,6 +108,11 @@
         path: [], target: null, pendingCity: null, pendingPack: -1
       };
       this.speed = 96; // px/s (도보 상인 행렬)
+      // v0.4: 가상 조이스틱(왼쪽 아래) + WASD/방향키
+      this.joyState = (window.MSR_Joystick && document.getElementById('fieldJoystick'))
+        ? window.MSR_Joystick.create(document.getElementById('fieldJoystick'))
+        : { x: 0, y: 0, active: false };
+      this.keys = window.MSR_Joystick ? window.MSR_Joystick.attachKeys() : { x: 0, y: 0 };
 
       // ── 카메라·뷰
       this.view = { w: 800, h: 500, dpr: 1 };
@@ -420,7 +425,21 @@
 
       // ── 상단 이동
       P.moving = false;
-      if (P.path.length) {
+      const jx = (this.joyState.active ? this.joyState.x : 0) + this.keys.x;
+      const jy = (this.joyState.active ? this.joyState.y : 0) + this.keys.y;
+      const jm = Math.hypot(jx, jy);
+      if (jm > 0.14 && !this.locked) {
+        // v0.4 가상 조이스틱 / WASD: 도로 경로·목적을 끊고 직접 360° 이동
+        P.path = []; P.target = null; P.pendingCity = null; P.pendingPack = -1;
+        this.follow = true;
+        const mag = Math.min(1, jm);
+        const spd = this.speed * 1.55 * mag;
+        P.x = Math.max(14, Math.min(WORLD_W - 14, P.x + (jx / jm) * spd * dt));
+        P.y = Math.max(22, Math.min(WORLD_H - 10, P.y + (jy / jm) * spd * dt));
+        P.dir = jx >= 0 ? 1 : -1;
+        P.phase += spd * dt * 0.085;
+        P.moving = true;
+      } else if (P.path.length) {
         let step = this.speed * dt;
         while (step > 0 && P.path.length) {
           const wp = P.path[0];

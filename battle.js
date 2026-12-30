@@ -391,6 +391,7 @@
         const hero = this.units.find(u => u.id === 'hero') || this.units[0];
         this.floats.push({ x: hero.x, y: hero.y - 46, text: '일제 사격! 공격 속도 ↑', color: '#f8d888', life: 1.3, maxLife: 1.3 });
         this.cb.sfx && this.cb.sfx('horn');
+        this.cb.onCutin && this.cb.onCutin('rally');
       }
       this.emitState();
     }
@@ -416,6 +417,7 @@
           });
         }
         this.cb.sfx && this.cb.sfx('cannon');
+        this.cb.onCutin && this.cb.onCutin('barrage');
       }
 
       if (skillId === 'heal') {
@@ -424,11 +426,12 @@
           if (Math.hypot(u.x - x, u.y - y) <= 118) {
             const amt = Math.round(u.maxHp * 0.36);
             u.hp = Math.min(u.maxHp, u.hp + amt);
-            this.floats.push({ x: u.x, y: u.y - 34, text: `+${amt}`, color: '#7ff0a4', life: 1.0, maxLife: 1.0 });
+            this.floats.push({ x: u.x, y: u.y - 34, text: `+${amt}`, num: amt, plus: true, style: 1, color: '#7ff0a4', life: 1.0, maxLife: 1.0 });
             this.rings.push({ x: u.x, y: u.y, r: 6, maxR: 26, color: '#7ff0a4', life: 0.5, maxLife: 0.5 });
           }
         });
         this.cb.sfx && this.cb.sfx('heal');
+        this.cb.onCutin && this.cb.onCutin('heal');
       }
 
       if (skillId === 'mpheal') {
@@ -449,6 +452,7 @@
           }
         });
         this.cb.sfx && this.cb.sfx('focus');
+        this.cb.onCutin && this.cb.onCutin('mpheal');
       }
       this.emitState();
     }
@@ -551,7 +555,7 @@
               u.attackAnim = 1;
               const heal = 36;
               hurtAlly.hp = Math.min(hurtAlly.maxHp, hurtAlly.hp + heal);
-              this.floats.push({ x: hurtAlly.x, y: hurtAlly.y - 34, text: `+${heal}`, color: '#83f0a7', life: 0.85, maxLife: 0.85 });
+              this.floats.push({ x: hurtAlly.x, y: hurtAlly.y - 34, text: `+${heal}`, num: heal, plus: true, style: 1, color: '#83f0a7', life: 0.85, maxLife: 0.85 });
               this.rings.push({ x: hurtAlly.x, y: hurtAlly.y, r: 5, maxR: 22, color: '#83f0a7', life: 0.45, maxLife: 0.45 });
               this.projectiles.push({ kind: 'orb', team: 'ally', sx: u.x + u.dir * 8, sy: u.y - 30, tx: hurtAlly.x, ty: hurtAlly.y - 16, t: 0, dur: 0.28, dmg: 0, noHit: true });
             }
@@ -802,6 +806,7 @@
         x: target.x + (Math.random() - 0.5) * 14,
         y: target.y - 34,
         text: isCrit ? `${dmg}!` : `${dmg}`,
+        num: dmg, style: isCrit ? 2 : 0, crit: isCrit,
         color: target.team === 'enemy' ? (isCrit ? '#ffd978' : '#fff1d2') : '#ff9482',
         life: 0.78, maxLife: 0.78, big: isCrit
       });
@@ -963,19 +968,48 @@
       }
       ctx.globalAlpha = 1;
 
-      // 9) 데미지/치유/기력 숫자
+      // 9) 브러시 데미지/치유 숫자 (Ahri-Studio n0/n1/n2 0~9 붓글씨 PNG) + 일반 텍스트
+      const ART = window.MSR_ART;
       for (const f of this.floats) {
         const a = Math.max(0, Math.min(1, f.life / f.maxLife * 1.4));
         ctx.save();
         ctx.globalAlpha = a;
-        const size = f.small ? 10.5 : (f.big ? 16 : 13);
-        ctx.font = `700 ${size}px ${FONT}`;
-        ctx.textAlign = 'center';
-        ctx.lineWidth = f.small ? 2.6 : 3.4;
-        ctx.strokeStyle = 'rgba(20,14,9,0.9)';
-        ctx.strokeText(f.text, f.x, f.y);
-        ctx.fillStyle = f.color;
-        ctx.fillText(f.text, f.x, f.y);
+        if (f.num != null && ART) {
+          const str = (f.plus ? '+' : '') + String(f.num);
+          const H = f.crit ? 46 : (f.small ? 20 : 27);
+          const style = f.style || 0;
+          const items = [];
+          let total = 0;
+          for (const ch of str) {
+            if (ch === '+') { items.push({ text: '+', w: H * 0.42 }); total += H * 0.42; continue; }
+            const di = ART.digitImage(style, Number(ch));
+            const w = di ? (di.naturalWidth / di.naturalHeight) * H : H * 0.6;
+            items.push({ img: di, w, ch });
+            total += w + 1.2;
+          }
+          let dx = f.x - total / 2;
+          const pop = f.crit ? 1 + Math.max(0, (f.life / f.maxLife) - 0.72) * 1.3 : 1;
+          const dy = f.y - H * (pop - 1) * 0.6;
+          ctx.imageSmoothingEnabled = true;
+          for (const it of items) {
+            if (it.img) ctx.drawImage(it.img, dx, dy - H, it.w * pop, H * pop);
+            else {
+              ctx.font = `900 ${H * 0.9}px ${FONT}`; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+              ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(20,14,9,0.9)'; ctx.strokeText(it.text, dx, dy - 2);
+              ctx.fillStyle = '#f2d27c'; ctx.fillText(it.text, dx, dy - 2);
+            }
+            dx += it.w * pop + 1.2;
+          }
+        } else {
+          const size = f.small ? 10.5 : (f.big ? 16 : 13);
+          ctx.font = `700 ${size}px ${FONT}`;
+          ctx.textAlign = 'center';
+          ctx.lineWidth = f.small ? 2.6 : 3.4;
+          ctx.strokeStyle = 'rgba(20,14,9,0.9)';
+          ctx.strokeText(f.text, f.x, f.y);
+          ctx.fillStyle = f.color;
+          ctx.fillText(f.text, f.x, f.y);
+        }
         ctx.restore();
       }
 
@@ -1044,14 +1078,15 @@
         ctx.restore();
       }
 
-      // 머리 위 HP 바 (+ 아군 MP 바)
+      // 머리 위 HP 바 (+ 아군 MP 바) — v0.4: 스프라이트 높이(MSR_ART.SPRITE_SIZE)에 맞춰 머리 위에 띄운다
       if (u.hp > 0) {
         const showHp = u.team === 'ally' || u.hp < u.maxHp || big;
         if (showHp) {
           const bw = u.role === 'beast' ? 52 : (u.role === 'bear' ? 40 : (u.role === 'tiger' ? 42 : (big ? 34 : 28)));
           const bh = 3.6;
           const bx = -bw / 2;
-          const by = u.role === 'cavalry' ? -64 : (u.role === 'cart' ? -40 : (u.role === 'beast' ? -84 : (u.role === 'bear' ? -56 : (u.role === 'tiger' ? -64 : (u.role === 'hound' ? -36 : (u.role === 'banditboss' ? -54 : (u.role === 'cannon' ? -40 : -51)))))));
+          const sprH = (window.MSR_ART && window.MSR_ART.SPRITE_SIZE[window.MSR_ART.spriteKeyForRole(u.role, u.variant)]) || 0;
+          const by = sprH ? -(sprH + 8) : (u.role === 'cavalry' ? -64 : (u.role === 'cart' ? -40 : (u.role === 'beast' ? -84 : (u.role === 'bear' ? -56 : (u.role === 'tiger' ? -64 : (u.role === 'hound' ? -36 : (u.role === 'banditboss' ? -54 : (u.role === 'cannon' ? -40 : -51))))))));
           ctx.fillStyle = 'rgba(16,12,8,0.86)';
           ctx.fillRect(bx - 1.2, by - 1.2, bw + 2.4, bh + 2.4);
           const ratio = Math.max(0, u.hp / u.maxHp);

@@ -3,7 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-  <title>만상록 (萬商錄) · v0.3</title>
+  <title>만상록 (萬商錄) · v0.4</title>
+  <link rel="icon" type="image/png" href="assets/ui/favicon.png">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -11,22 +12,34 @@
 
   <!-- ══════════════════════════════════════════════════════════
        BOOT FLOW: 타이틀 → 서버 선택 → 3슬롯 캐릭터 선택/생성
+       (Ahri-Studio 두루마리·한지 panel·낙관 seal·초상화 portrait_frame)
        ══════════════════════════════════════════════════════════ -->
   <section class="boot-layer" id="bootLayer" aria-label="만상록 입장">
 
     <!-- 1. 타이틀 -->
     <div class="boot-screen is-active" data-boot="title" id="bootTitle">
+      <div class="title-bg" aria-hidden="true"></div>
       <div class="title-mountain" aria-hidden="true"></div>
       <div class="title-wrap">
-        <div class="title-seal">萬商</div>
-        <h1 class="title-main">만상록</h1>
-        <div class="title-hanja">萬商錄</div>
+        <div class="title-banner">
+          <span class="title-banner-roll tl" aria-hidden="true"></span>
+          <div class="title-banner-paper">
+            <div class="title-seal"><img src="assets/ui/seal.png" alt=""><span>萬商</span></div>
+            <h1 class="title-main">만상록</h1>
+            <div class="title-hanja">萬 商 錄</div>
+          </div>
+          <span class="title-banner-roll tr" aria-hidden="true"></span>
+        </div>
         <p class="title-tag">조선 · 명 · 일본 · 인도 — 거상 오픈월드</p>
-        <div class="title-version">v0.3 오픈월드</div>
+        <div class="title-version">v0.4 · 동양 전술 UI</div>
+        <div class="title-portrait" aria-hidden="true">
+          <img class="title-portrait-img" src="assets/art/portraits/hero_joseon.png" alt="">
+          <img class="title-portrait-frame" src="assets/ui/portrait_frame.png" alt="">
+        </div>
       </div>
       <div class="title-bottom">
         <button type="button" class="server-status-pill" id="titleServerPill" aria-label="서버 상태">
-          <span class="srv-dot"></span><span id="titleServerText">최초: 서버를 선택해 주세요</span>
+          <img class="srv-coin" src="assets/ui/coin.png" alt=""><span class="srv-dot"></span><span id="titleServerText">최초: 서버를 선택해 주세요</span>
         </button>
         <div class="title-tap-hint">화면을 탭해 입장</div>
       </div>
@@ -35,11 +48,11 @@
     <!-- 2. 서버 선택 -->
     <div class="boot-screen" data-boot="server" id="bootServer">
       <div class="boot-head">
-        <button type="button" class="boot-back" data-boot-back="title">← 타이틀</button>
+        <button type="button" class="boot-back a-btn is-small" data-boot-back="title">← 타이틀</button>
         <div class="boot-head-title"><span class="boot-step">1</span> 서버 선택</div>
         <span class="boot-head-side"></span>
       </div>
-      <div class="boot-body">
+      <div class="boot-body a-panel">
         <p class="boot-desc">상단이 활동할 거점 서버를 고르세요. 지금은 <b>한양</b> 서버에서 열립니다.</p>
         <div class="server-list" id="serverList"></div>
       </div>
@@ -48,20 +61,20 @@
     <!-- 3. 3슬롯 캐릭터 선택/생성 -->
     <div class="boot-screen" data-boot="chars" id="bootChars">
       <div class="boot-head">
-        <button type="button" class="boot-back" data-boot-back="server">← 서버</button>
+        <button type="button" class="boot-back a-btn is-small" data-boot-back="server">← 서버</button>
         <div class="boot-head-title"><span class="boot-step">2</span> 캐릭터 선택 · <span id="charsServerName">한양</span> 서버</div>
-        <button type="button" class="boot-back" id="btnCharsTitle">타이틀</button>
+        <button type="button" class="boot-back a-btn is-small" id="btnCharsTitle">타이틀</button>
       </div>
-      <div class="boot-body">
+      <div class="boot-body a-panel">
         <div class="slot-grid" id="slotGrid"></div>
         <p class="boot-note">슬롯마다 냥 · 교역품 · 전리품 · 채집 기록이 따로 저장됩니다. 상호는 생성 후 바꿀 수 없습니다.</p>
       </div>
 
       <div class="create-modal" id="createModal" aria-hidden="true">
-        <div class="create-card">
+        <div class="create-card a-scroll">
           <div class="create-head">
             <h3>새 상단 만들기 <span class="create-slot-tag" id="createSlotTag">슬롯 1</span></h3>
-            <button type="button" class="sheet-close" id="btnCreateClose">닫기</button>
+            <button type="button" class="sheet-close a-btn is-small" id="btnCreateClose">닫기</button>
           </div>
           <div class="create-section">
             <div class="create-label">국적 <span>— 어느 국적이든 한양에서 상단을 시작합니다</span></div>
@@ -71,7 +84,7 @@
             <label class="create-label" for="nickInput">상호(닉네임) <span>— 생성 후 변경 불가 · 2~8글자</span></label>
             <div class="nick-row">
               <input type="text" id="nickInput" maxlength="10" placeholder="예: 한양상단" autocomplete="off" spellcheck="false">
-              <button type="button" class="btn-jade" id="btnCreateConfirm">이 이름으로 생성</button>
+              <button type="button" class="btn-jade a-btn is-primary" id="btnCreateConfirm">이 이름으로 생성</button>
             </div>
             <div class="create-msg" id="createMsg"></div>
           </div>
@@ -86,7 +99,7 @@
   <div class="app-shell" id="appShell" hidden>
     <header class="topbar">
       <div class="brand-group">
-        <div class="seal-emblem" aria-hidden="true">萬商</div>
+        <div class="seal-emblem" aria-hidden="true"><img src="assets/ui/seal.png" alt=""><span>萬商</span></div>
         <div class="brand-text">
           <span class="brand-title">만상록</span>
           <span class="brand-sub" id="hudCredit">상단 · Lv.1</span>
@@ -95,11 +108,11 @@
       <div class="hud-center-plate" id="hudCenterTitle">한양 · 장시 거리</div>
       <div class="hud-stats">
         <div class="stat-pill" aria-label="보유 냥">
-          <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" fill="#c5a66e" stroke="#685232" stroke-width="2"/><rect x="9.5" y="9.5" width="5" height="5" fill="#251c15"/></svg>
+          <img class="coin-ic" src="assets/ui/coin.png" alt="">
           <span id="hudGold">0냥</span>
         </div>
-        <button type="button" class="icon-btn is-active" id="btnMute" aria-label="효과음 토글">소리</button>
-        <button type="button" class="icon-btn" id="btnMenu" aria-label="메뉴">메뉴</button>
+        <button type="button" class="icon-btn a-btn is-small is-active" id="btnMute" aria-label="효과음 토글">소리</button>
+        <button type="button" class="icon-btn a-btn is-small" id="btnMenu" aria-label="메뉴">메뉴</button>
       </div>
     </header>
 
@@ -109,6 +122,10 @@
       <section class="screen is-active" data-screen="town" aria-label="한양 마을">
         <div class="world-stage" id="townStage">
           <canvas id="townCanvas"></canvas>
+          <div class="joystick" id="townJoystick" aria-label="이동 조이스틱">
+            <span class="joy-base" aria-hidden="true"></span>
+            <span class="joy-knob" aria-hidden="true"><img src="assets/ui/wait_seal_normal.png" alt=""><i></i></span>
+          </div>
           <div class="world-top-left">
             <div class="place-plaque"><span class="place-dot"></span><span id="townPlaceName">한양 · 장시 거리</span></div>
             <div class="place-hint">땅을 탭해 걸어가고, 건물·명패를 탭해 들어가세요</div>
@@ -122,6 +139,10 @@
       <section class="screen" data-screen="field" aria-label="거상 오픈월드 지도">
         <div class="world-stage" id="fieldStage">
           <canvas id="fieldCanvas"></canvas>
+          <div class="joystick" id="fieldJoystick" aria-label="오픈월드 이동 조이스틱">
+            <span class="joy-base" aria-hidden="true"></span>
+            <span class="joy-knob" aria-hidden="true"><img src="assets/ui/wait_seal_normal.png" alt=""><i></i></span>
+          </div>
           <div class="world-top-left">
             <div class="place-plaque"><span class="place-dot"></span><span id="fieldZoneName">조선 · 경기의 들판</span></div>
             <div class="place-hint" id="fieldHint">도시 탭 입장 · 몬스터 무리 탭 전투 · 빈 땅 탭 이동</div>
@@ -146,7 +167,7 @@
           <div class="city-topbar">
             <button type="button" class="screen-back" id="btnCityBack">← 월드맵</button>
             <div class="city-title" id="cityTitle">도시</div>
-            <div class="stat-pill city-gold"><span id="cityGold">0냥</span></div>
+            <div class="stat-pill city-gold"><img class="coin-ic" src="assets/ui/coin.png" alt=""><span id="cityGold">0냥</span></div>
           </div>
           <div class="city-body" id="cityBody"></div>
         </div>
@@ -163,30 +184,42 @@
               <span class="wave-count" id="waveCount">적 0/0 · 아군 12/12</span>
             </div>
             <div class="battle-ctrl-mini">
-              <button type="button" id="btnSelectAll">전체</button>
-              <button type="button" id="btnAuto" class="is-on">AUTO</button>
-              <button type="button" id="btnSpeed">1×</button>
+              <button type="button" class="a-btn is-small" id="btnSelectAll">전체</button>
+              <button type="button" class="a-btn is-small is-on" id="btnAuto">AUTO</button>
+              <button type="button" class="a-btn is-small" id="btnSpeed">1×</button>
             </div>
           </div>
 
           <div class="skill-aim-hint" id="skillAimHint">전장을 탭해 시전하세요</div>
 
+          <!-- 스킬 컷인 (cut_ally 붓 배너 + crit_bg + 초상화) -->
+          <div class="skill-cutin" id="skillCutin" aria-hidden="true">
+            <img class="cut-ribbon" src="assets/ui/cut_ally.png" alt="">
+            <img class="cut-crit" id="cutCrit" src="assets/ui/crit_bg_1.png" alt="">
+            <div class="cut-pf"><img id="cutPortrait" src="assets/art/portraits/hero_joseon.png" alt=""><i class="cut-pf-ring"></i></div>
+            <div class="cut-text">
+              <span class="cut-kicker" id="cutKicker">지휘 스킬</span>
+              <strong id="cutName">포격</strong>
+            </div>
+          </div>
+
           <div class="battle-banner" id="battleBanner">
             <div class="banner-card">
-              <div class="banner-seal" id="bannerSeal">勝</div>
+              <div class="banner-seal" id="bannerSeal"><img id="bannerSealImg" src="assets/ui/stamp_win.png" alt=""><span class="banner-seal-text">勝</span></div>
               <h2 id="bannerTitle">전투 승리</h2>
               <p id="bannerDesc">전리품과 신용도를 획득했습니다.</p>
               <div class="banner-rewards" id="bannerRewards"></div>
               <div class="banner-actions">
-                <button type="button" class="btn-vermilion" id="btnRetry" style="display:none">다시 도전</button>
-                <button type="button" class="btn-jade" id="btnContinueHunt">현장으로 복귀</button>
-                <button type="button" id="btnReturnTown">한양 마을 복귀</button>
+                <button type="button" class="btn-vermilion a-btn" id="btnRetry" style="display:none">다시 도전</button>
+                <button type="button" class="btn-jade a-btn" id="btnContinueHunt">현장으로 복귀</button>
+                <button type="button" class="a-btn" id="btnReturnTown">한양 마을 복귀</button>
               </div>
             </div>
           </div>
         </div>
 
         <div class="battle-dock">
+          <div class="dock-ornament" aria-hidden="true"><img src="assets/ui/gauge_hero.png" alt=""></div>
           <div class="dock-row-top">
             <div class="minimap-box" aria-label="전장 미니맵">
               <canvas id="minimapCanvas"></canvas>
@@ -196,43 +229,39 @@
 
           <div class="dock-row-actions">
             <button type="button" class="cmd-btn" data-cmd="move">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14m-5-5l5 5-5 5"/></svg>
-              <span>이동</span>
+              <span class="ring-slot"><img class="slot-ic" src="assets/ui/move.png" alt=""><i class="ring-overlay steel"></i></span>
+              <span class="slot-label">이동</span>
             </button>
             <button type="button" class="cmd-btn is-active" data-cmd="attack">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 5L5 19M14 5h5v5M5 14l5 5"/></svg>
-              <span>공격</span>
+              <span class="ring-slot"><img class="slot-ic" src="assets/ui/attack.png" alt=""><i class="ring-overlay steel"></i></span>
+              <span class="slot-label">공격</span>
             </button>
             <button type="button" class="cmd-btn" data-cmd="hold">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7l8-4z"/></svg>
-              <span>정지</span>
+              <span class="ring-slot"><img class="slot-ic" src="assets/ui/defence.png" alt=""><i class="ring-overlay steel"></i></span>
+              <span class="slot-label">정지</span>
             </button>
             <button type="button" class="cmd-btn" data-cmd="retreat">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg>
-              <span>후퇴</span>
+              <span class="ring-slot"><img class="slot-ic" src="assets/ui/rewind.png" alt=""><i class="ring-overlay steel"></i></span>
+              <span class="slot-label">후퇴</span>
             </button>
 
             <div class="dock-divider" aria-hidden="true"></div>
 
             <button type="button" class="skill-btn" data-skill="barrage">
-              <svg viewBox="0 0 24 24" fill="none" stroke="#f0b65e" stroke-width="2"><circle cx="12" cy="12" r="7"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
-              <span>포격</span>
-              <div class="cd-overlay"></div>
+              <span class="ring-slot gold"><img class="slot-ic" src="assets/ui/skill.png" alt=""><i class="ring-overlay gold"></i><i class="cd-cover"></i><span class="cd-overlay"></span></span>
+              <span class="slot-label">포격</span>
             </button>
             <button type="button" class="skill-btn" data-skill="mpheal">
-              <svg viewBox="0 0 24 24" fill="none" stroke="#79d4ff" stroke-width="2"><path d="M12 3l2.4 5.2L20 9.4l-4 4 1 5.6L12 16.4 7 19l1-5.6-4-4 5.6-1.2z"/></svg>
-              <span>기력 회복</span>
-              <div class="cd-overlay"></div>
+              <span class="ring-slot gold"><img class="slot-ic" src="assets/ui/spirit.png" alt=""><i class="ring-overlay gold"></i><i class="cd-cover"></i><span class="cd-overlay"></span></span>
+              <span class="slot-label">기력 회복</span>
             </button>
             <button type="button" class="skill-btn" data-skill="heal">
-              <svg viewBox="0 0 24 24" fill="none" stroke="#7fd99d" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
-              <span>치유</span>
-              <div class="cd-overlay"></div>
+              <span class="ring-slot gold"><img class="slot-ic" src="assets/ui/sk_support.png" alt=""><i class="ring-overlay gold"></i><i class="cd-cover"></i><span class="cd-overlay"></span></span>
+              <span class="slot-label">치유</span>
             </button>
             <button type="button" class="skill-btn" data-skill="rally">
-              <svg viewBox="0 0 24 24" fill="none" stroke="#e8cf97" stroke-width="2"><path d="M4 17l6-12 4 8 6-4-4 8z"/></svg>
-              <span>일제</span>
-              <div class="cd-overlay"></div>
+              <span class="ring-slot gold"><img class="slot-ic" src="assets/ui/command.png" alt=""><i class="ring-overlay gold"></i><i class="cd-cover"></i><span class="cd-overlay"></span></span>
+              <span class="slot-label">일제</span>
             </button>
           </div>
         </div>
@@ -250,15 +279,15 @@
             <div id="mapPins"></div>
           </div>
 
-          <div class="map-sheet">
+          <div class="map-sheet a-scroll">
             <div class="map-sheet-head">
               <h3 id="mapCityName">조선 · 한양</h3>
               <span class="origin-tag" id="mapCitySpec">한지</span>
             </div>
             <div class="map-sheet-meta" id="mapCityMeta">특산: 한지 · 수요: 비단 필</div>
             <div class="map-sheet-actions">
-              <button type="button" id="btnGoTownFromMap">한양 마을로</button>
-              <button type="button" class="btn-jade" id="btnSailCity">상단 출항</button>
+              <button type="button" class="a-btn" id="btnGoTownFromMap">한양 마을로</button>
+              <button type="button" class="btn-jade a-btn" id="btnSailCity">상단 출항</button>
             </div>
           </div>
         </div>
@@ -278,11 +307,11 @@
           <span class="ex-place" id="exPlace">한양 장시</span>
         </div>
         <div class="exchange-wrap" id="exchangeWrap">
-          <div class="ex-panel ex-panel-list" id="exPanelList">
+          <div class="ex-panel ex-panel-list a-panel" id="exPanelList">
             <div class="ex-list-head" id="exListHead"></div>
             <div class="goods-grid" id="goodsGrid"></div>
           </div>
-          <div class="ex-panel ex-panel-detail" id="exPanelDetail"></div>
+          <div class="ex-panel ex-panel-detail a-panel" id="exPanelDetail"></div>
         </div>
       </section>
     </main>
@@ -290,20 +319,22 @@
     <!-- 마을 핫스팟 시트 (주막·채집·메뉴) -->
     <div class="sheet-backdrop" id="sheetBackdrop"></div>
     <aside class="town-sheet" id="townSheet" aria-hidden="true">
-      <header class="sheet-head">
-        <div>
-          <div class="sheet-kicker" id="sheetKicker"></div>
-          <h3 id="sheetTitle"></h3>
-        </div>
-        <button type="button" class="sheet-close" id="sheetClose">닫기</button>
-      </header>
-      <div class="sheet-body" id="sheetBody"></div>
+      <div class="town-sheet-inner a-panel">
+        <header class="sheet-head">
+          <div>
+            <div class="sheet-kicker" id="sheetKicker"></div>
+            <h3 id="sheetTitle"></h3>
+          </div>
+          <button type="button" class="sheet-close a-btn is-small" id="sheetClose">닫기</button>
+        </header>
+        <div class="sheet-body" id="sheetBody"></div>
+      </div>
     </aside>
   </div>
 
   <!-- 가로 화면 안내 (모바일 세로 모드) -->
   <div class="rotate-overlay" id="rotateOverlay" role="alert">
-    <div class="rotate-card">
+    <div class="rotate-card a-panel">
       <svg class="rotate-icon" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <rect x="22" y="12" width="22" height="38" rx="4"/>
         <circle cx="33" cy="44" r="1.6" fill="currentColor" stroke="none"/>
@@ -322,6 +353,8 @@
 </div>
 
 <script src="data.js"></script>
+<script src="art.js"></script>
+<script src="joystick.js"></script>
 <script src="sprites.js"></script>
 <script src="battle.js"></script>
 <script src="town.js"></script>

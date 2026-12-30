@@ -217,6 +217,12 @@
         path: [], target: null, pendingSpot: null
       };
       this.speed = 168;
+      // v0.4: 가상 조이스틱(왼쪽 아래) + WASD/방향키
+      this.joyState = (window.MSR_Joystick && document.getElementById('townJoystick'))
+        ? window.MSR_Joystick.create(document.getElementById('townJoystick'))
+        : { x: 0, y: 0, active: false };
+      this.keys = window.MSR_Joystick ? window.MSR_Joystick.attachKeys() : { x: 0, y: 0 };
+      this.avoidBottomY = 0;
 
       this.npcs = NPC_DEFS.map((d, i) => ({
         name: d.name, look: d.look,
@@ -278,11 +284,18 @@
     }
 
     // 화면 좌표 → 핫스팟 (명패 또는 건물 영역)
+    plaqueY(s) {
+      // v0.4: 하단 퀵이동 독과 겹치는 명패는 독 위로 들어올린다
+      const py = s.py;
+      if (this.avoidBottomY && py + 16 > this.avoidBottomY) return this.avoidBottomY - 22;
+      return py;
+    }
+
     spotAt(x, y) {
       for (const s of this.spots) {
         const pw = this.plaqueSize(s).w / 2 + 6;
-        const ph = 14;
-        if (Math.abs(x - s.px) <= pw && Math.abs(y - (s.py - 2)) <= ph) return s;
+        const ph = 16;
+        if (Math.abs(x - s.px) <= pw && Math.abs(y - (this.plaqueY(s) - 2)) <= ph) return s;
       }
       for (const s of this.spots) {
         if (s.hitPx) {
@@ -371,7 +384,24 @@
       this.time += dt;
       const P = this.player;
       P.moving = false;
-      if (P.path.length) {
+      const jx = (this.joyState.active ? this.joyState.x : 0) + this.keys.x;
+      const jy = (this.joyState.active ? this.joyState.y : 0) + this.keys.y;
+      const jm = Math.hypot(jx, jy);
+      if (jm > 0.14) {
+        // v0.4 가상 조이스틱 / WASD: 진행 중인 A* 경로를 끊고 즉시 360° 이동 (축 분리 충돌 클램프)
+        P.path = []; P.target = null; P.pendingSpot = null;
+        const mag = Math.min(1, jm);
+        const spd = this.speed * mag;
+        const nx = P.x + (jx / jm) * spd * dt;
+        const ny = P.y + (jy / jm) * spd * dt;
+        let tx = P.x, ty = P.y;
+        if (nx > 16 && nx < WORLD_W - 16 && this.nav.isFreeAt(nx, P.y)) tx = nx;
+        if (ny > 26 && ny < WORLD_H - 8 && this.nav.isFreeAt(tx, ny)) ty = ny;
+        P.x = tx; P.y = ty;
+        P.dir = jx >= 0 ? 1 : -1;
+        P.phase += spd * dt * 0.075;
+        P.moving = true;
+      } else if (P.path.length) {
         let step = this.speed * dt;
         while (step > 0 && P.path.length) {
           const wp = P.path[0];
@@ -524,7 +554,9 @@
         }
       }
 
-      // 핫스팟 명패
+      // 핫스팟 명패 — 하단 퀵이동 독 영역 계산 (명패가 독 뒤로 숨지 않게 위로 들어올림)
+      const dockPx = (this.cb.dockHeightPx && this.cb.dockHeightPx()) || 62;
+      this.avoidBottomY = (this.view.h - dockPx - 4 - this.view.oy) / this.view.scale;
       for (let i = 0; i < this.spots.length; i++) {
         const s = this.spots[i];
         const hovered = this.hoverSpot === s.id || P.pendingSpot === s.id;
@@ -538,7 +570,9 @@
     drawPlaque(ctx, s, hl, i) {
       const size = this.plaqueSize(s);
       const bob = Math.sin(this.time * 2.2 + i * 1.3) * 1.4;
-      const cx = s.px, cy = s.py + bob;
+      const cx = s.px, cyAnchor = s.py + bob;
+      const cy = this.plaqueY(s) + bob;
+      const lifted = (s.py + 16 > this.avoidBottomY);
       const x0 = cx - size.w / 2, y0 = cy - 12, hh = 24;
       ctx.save();
       // 그림자
@@ -552,11 +586,17 @@
       g.addColorStop(1, hl ? '#33241a' : '#1d150f');
       ctx.fillStyle = g; ctx.fill();
       ctx.strokeStyle = hl ? '#f2d591' : '#c2a267'; ctx.lineWidth = hl ? 2 : 1.5; ctx.stroke();
-      // 아래 꼬리
-      ctx.beginPath();
-      ctx.moveTo(cx - 5, y0 + hh - 1); ctx.lineTo(cx, y0 + hh + 6); ctx.lineTo(cx + 5, y0 + hh - 1); ctx.closePath();
-      ctx.fillStyle = hl ? '#33241a' : '#1d150f'; ctx.fill();
-      ctx.strokeStyle = hl ? '#f2d591' : '#c2a267'; ctx.lineWidth = 1.3; ctx.stroke();
+      // 아래 꼬리 (독 위로 들어올린 경우 건물 쪽으로 가는 실선 지시자)
+      if (lifted) {
+        ctx.beginPath();
+        ctx.moveTo(cx, y0 + hh); ctx.lineTo(cx, cyAnchor - 4); ctx.strokeStyle = hl ? '#f2d591' : '#c2a267'; ctx.lineWidth = 1.4; ctx.setLineDash([3, 3]); ctx.stroke(); ctx.setLineDash([]);
+        ctx.beginPath(); ctx.arc(cx, cyAnchor - 3, 2.2, 0, Math.PI * 2); ctx.fillStyle = hl ? '#f2d591' : '#c2a267'; ctx.fill();
+      } else {
+        ctx.beginPath();
+        ctx.moveTo(cx - 5, y0 + hh - 1); ctx.lineTo(cx, y0 + hh + 6); ctx.lineTo(cx + 5, y0 + hh - 1); ctx.closePath();
+        ctx.fillStyle = hl ? '#33241a' : '#1d150f'; ctx.fill();
+        ctx.strokeStyle = hl ? '#f2d591' : '#c2a267'; ctx.lineWidth = 1.3; ctx.stroke();
+      }
       // 아이콘 점(붉은 인장)
       ctx.fillStyle = s.exit ? '#c2513f' : '#a98b52';
       ctx.beginPath(); ctx.arc(x0 + 12, cy, 3.6, 0, Math.PI * 2); ctx.fill();

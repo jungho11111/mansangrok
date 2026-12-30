@@ -994,6 +994,12 @@
   // ══════════════════════════════════════════════════════════════
   function unit(ctx, role, o) {
     o = o || {};
+    // v0.4: 회화풍 PNG 스프라이트(assets/art/sprites)가 로드돼 있으면 그것을 그린다. (절차형은 폴백)
+    if (window.MSR_ART) {
+      const key = window.MSR_ART.spriteKeyForRole(role, o.variant);
+      const im = window.MSR_ART.spriteImage(key);
+      if (im) { const s = window.MSR_ART.SPRITE_SIZE[key] || 56; ctx.drawImage(im, -s / 2, -s, s, s); return; }
+    }
     switch (role) {
       case 'hero': return drawHumanoid(ctx, STYLES.hero, o);
       case 'spear': return drawHumanoid(ctx, STYLES.spear, o);
@@ -1020,13 +1026,31 @@
     }
   }
 
-  // 마을 주인공 상인: 남색 한복 + 검은 갓
+  // 마을 주인공 상인: 남색 한복 + 검은 갓 (v0.4 회화 스프라이트 'hero')
   function merchant(ctx, o) {
+    if (window.MSR_ART) {
+      const im = window.MSR_ART.spriteImage('hero');
+      if (im) { const s = window.MSR_ART.SPRITE_SIZE.hero || 64; ctx.drawImage(im, -s / 2, -s, s, s); return; }
+    }
     drawHumanoid(ctx, STYLES.hero, { ...o, scale: 1.42 });
   }
 
   // 마을 주민: look = { style:'man'|'woman', robe:[c0,c1], skirt, hat, sash, scale, weapon }
   function villager(ctx, look, o) {
+    if (window.MSR_ART) {
+      const hat = (look && look.hat) || 'gat';
+      let key = 'villager_gat';
+      if (hat === 'bun') key = 'villager_woman';
+      else if (hat === 'headband') key = 'villager_worker';
+      else if (hat === 'straw') key = 'villager_straw';
+      else if (hat === 'topknot') key = 'villager_worker';
+      const im = window.MSR_ART.spriteImage(key);
+      if (im) {
+        const s = (window.MSR_ART.SPRITE_SIZE[key] || 56) * (look && look.scale ? (look.scale / 1.12) : 1);
+        ctx.drawImage(im, -s / 2, -s, s, s);
+        return;
+      }
+    }
     const base = look.style === 'woman' ? STYLES.villagerWoman : STYLES.villagerMan;
     const H = { ...base, ...look };
     H.scale = look.scale || 1.12;
