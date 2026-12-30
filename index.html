@@ -3,43 +3,143 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-  <title>만상록</title>
+  <title>만상록 (萬商錄) · v0.2</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <div class="app-shell">
-    <!-- Top Walnut & Brass HUD -->
+<div class="app-root">
+
+  <!-- ══════════════════════════════════════════════════════════
+       BOOT FLOW: 타이틀 → 서버 선택 → 3슬롯 캐릭터 선택/생성
+       ══════════════════════════════════════════════════════════ -->
+  <section class="boot-layer" id="bootLayer" aria-label="만상록 입장">
+
+    <!-- 1. 타이틀 -->
+    <div class="boot-screen is-active" data-boot="title" id="bootTitle">
+      <div class="title-mountain" aria-hidden="true"></div>
+      <div class="title-wrap">
+        <div class="title-seal">萬商</div>
+        <h1 class="title-main">만상록</h1>
+        <div class="title-hanja">萬商錄</div>
+        <p class="title-tag">조선 · 명 · 일본 · 인도 — 4개국 8도시 거상형 방치형 RPG</p>
+        <div class="title-version">v0.2 풀 플로우 프로토타입</div>
+      </div>
+      <div class="title-bottom">
+        <button type="button" class="server-status-pill" id="titleServerPill" aria-label="서버 상태">
+          <span class="srv-dot"></span><span id="titleServerText">최초: 서버를 선택해 주세요</span>
+        </button>
+        <div class="title-tap-hint">화면을 탭해 입장</div>
+      </div>
+    </div>
+
+    <!-- 2. 서버 선택 -->
+    <div class="boot-screen" data-boot="server" id="bootServer">
+      <div class="boot-head">
+        <button type="button" class="boot-back" data-boot-back="title">← 타이틀</button>
+        <div class="boot-head-title"><span class="boot-step">1</span> 서버 선택</div>
+        <span class="boot-head-side"></span>
+      </div>
+      <div class="boot-body">
+        <p class="boot-desc">상단이 활동할 거점 서버를 고르세요. v0.2 프로토타입은 <b>한양</b> 서버에서 열립니다.</p>
+        <div class="server-list" id="serverList"></div>
+      </div>
+    </div>
+
+    <!-- 3. 3슬롯 캐릭터 선택/생성 -->
+    <div class="boot-screen" data-boot="chars" id="bootChars">
+      <div class="boot-head">
+        <button type="button" class="boot-back" data-boot-back="server">← 서버</button>
+        <div class="boot-head-title"><span class="boot-step">2</span> 캐릭터 선택 · <span id="charsServerName">한양</span> 서버</div>
+        <button type="button" class="boot-back" id="btnCharsTitle">타이틀</button>
+      </div>
+      <div class="boot-body">
+        <div class="slot-grid" id="slotGrid"></div>
+        <p class="boot-note">슬롯마다 냥 · 교역품 · 전리품 · 채집 기록이 따로 저장됩니다. 캐릭터 이름은 생성 후 바꿀 수 없습니다.</p>
+      </div>
+
+      <div class="create-modal" id="createModal" aria-hidden="true">
+        <div class="create-card">
+          <div class="create-head">
+            <h3>새 캐릭터 생성 <span class="create-slot-tag" id="createSlotTag">슬롯 1</span></h3>
+            <button type="button" class="sheet-close" id="btnCreateClose">닫기</button>
+          </div>
+          <div class="create-section">
+            <div class="create-label">국적 <span>— v0.2는 모든 국적이 한양 거점에서 시작합니다</span></div>
+            <div class="nation-picker" id="nationPicker"></div>
+          </div>
+          <div class="create-section">
+            <label class="create-label" for="nickInput">상호(닉네임) <span>— 생성 후 변경 불가 · 2~8글자</span></label>
+            <div class="nick-row">
+              <input type="text" id="nickInput" maxlength="10" placeholder="예: 한양상단" autocomplete="off" spellcheck="false">
+              <button type="button" class="btn-jade" id="btnCreateConfirm">이 이름으로 생성</button>
+            </div>
+            <div class="create-msg" id="createMsg"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════════════════════════════════════════════════════
+       GAME SHELL
+       ══════════════════════════════════════════════════════════ -->
+  <div class="app-shell" id="appShell" hidden>
     <header class="topbar">
       <div class="brand-group">
         <div class="seal-emblem" aria-hidden="true">萬商</div>
         <div class="brand-text">
           <span class="brand-title">만상록</span>
-          <span class="brand-sub" id="hudCredit">신용 1급</span>
+          <span class="brand-sub" id="hudCredit">상단 · Lv.1</span>
         </div>
       </div>
-
-      <div class="hud-center-plate" id="hudCenterTitle">한양 · 한양 외곽 · 1막</div>
-
+      <div class="hud-center-plate" id="hudCenterTitle">한양 · 장시 거리</div>
       <div class="hud-stats">
         <div class="stat-pill" aria-label="보유 냥">
           <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" fill="#c5a66e" stroke="#685232" stroke-width="2"/><rect x="9.5" y="9.5" width="5" height="5" fill="#251c15"/></svg>
-          <span id="hudGold">24,850냥</span>
+          <span id="hudGold">0냥</span>
         </div>
         <button type="button" class="icon-btn is-active" id="btnMute" aria-label="효과음 토글">소리</button>
+        <button type="button" class="icon-btn" id="btnMenu" aria-label="메뉴">메뉴</button>
       </div>
     </header>
 
-    <!-- 3 Playable Screens -->
     <main class="screens">
-      <!-- 1. BATTLE (2.5D Quarter-View RTS) -->
-      <section class="screen is-active" data-screen="battle" aria-label="전장 화면">
+
+      <!-- 1. 한양 마을 (걷는 마을 허브) -->
+      <section class="screen is-active" data-screen="town" aria-label="한양 마을">
+        <div class="world-stage" id="townStage">
+          <canvas id="townCanvas"></canvas>
+          <div class="world-top-left">
+            <div class="place-plaque"><span class="place-dot"></span><span id="townPlaceName">한양 · 장시 거리</span></div>
+            <div class="place-hint">땅을 탭해 걸어가고, 건물·명패를 탭해 들어가세요</div>
+          </div>
+          <div class="mini-frame" aria-label="마을 미니맵"><canvas id="townMinimap"></canvas></div>
+          <div class="quick-dock" id="townQuickDock" aria-label="빠른 이동"></div>
+        </div>
+      </section>
+
+      <!-- 2. 사냥터 필드 -->
+      <section class="screen" data-screen="field" aria-label="한양 외곽 사냥터">
+        <div class="world-stage" id="fieldStage">
+          <canvas id="fieldCanvas"></canvas>
+          <div class="world-top-left">
+            <button type="button" class="place-plaque clickable" id="btnFieldTown">← 한양 마을로</button>
+            <div class="place-hint">배회하는 몬스터 무리를 탭하거나 부딪히면 전투가 시작됩니다</div>
+          </div>
+          <div class="mini-frame" aria-label="사냥터 미니맵"><canvas id="fieldMinimap"></canvas></div>
+          <div class="field-legend" id="fieldLegend" aria-label="몬스터 무리"></div>
+        </div>
+      </section>
+
+      <!-- 3. 전투 (초광각 12인 RTS) -->
+      <section class="screen" data-screen="battle" aria-label="전장 화면">
         <div class="battle-stage-wrap">
           <canvas id="battleCanvas"></canvas>
 
           <div class="battle-overlay-top">
             <div class="wave-plaque">
               <span class="wave-plaque-title" id="waveTitle">한양 외곽 · 1막</span>
-              <span class="wave-count" id="waveCount">적 7/7 · 아군 12/12</span>
+              <span class="wave-count" id="waveCount">적 0/0 · 아군 12/12</span>
             </div>
             <div class="battle-ctrl-mini">
               <button type="button" id="btnSelectAll">전체</button>
@@ -55,18 +155,19 @@
               <div class="banner-seal" id="bannerSeal">勝</div>
               <h2 id="bannerTitle">전투 승리</h2>
               <p id="bannerDesc">전리품과 신용도를 획득했습니다.</p>
+              <div class="banner-rewards" id="bannerRewards"></div>
               <div class="banner-actions">
-                <button type="button" id="btnRetry">다시 싸우기</button>
-                <button type="button" class="btn-jade" id="btnNextStage">다음 막 출정</button>
+                <button type="button" class="btn-vermilion" id="btnRetry" style="display:none">다시 도전</button>
+                <button type="button" class="btn-jade" id="btnContinueHunt">계속 사냥</button>
+                <button type="button" id="btnReturnTown">한양 마을 복귀</button>
               </div>
             </div>
           </div>
         </div>
 
-        <!-- Walnut & Brass Command Dock -->
         <div class="battle-dock">
           <div class="dock-row-top">
-            <div class="minimap-box" aria-label="미니맵">
+            <div class="minimap-box" aria-label="전장 미니맵">
               <canvas id="minimapCanvas"></canvas>
             </div>
             <div class="squad-strip" id="squadStrip" aria-label="아군 부대 슬롯"></div>
@@ -97,9 +198,9 @@
               <span>포격</span>
               <div class="cd-overlay"></div>
             </button>
-            <button type="button" class="skill-btn" data-skill="rally">
-              <svg viewBox="0 0 24 24" fill="none" stroke="#e8cf97" stroke-width="2"><path d="M4 17l6-12 4 8 6-4-4 8z"/></svg>
-              <span>일제</span>
+            <button type="button" class="skill-btn" data-skill="mpheal">
+              <svg viewBox="0 0 24 24" fill="none" stroke="#79d4ff" stroke-width="2"><path d="M12 3l2.4 5.2L20 9.4l-4 4 1 5.6L12 16.4 7 19l1-5.6-4-4 5.6-1.2z"/></svg>
+              <span>기력 회복</span>
               <div class="cd-overlay"></div>
             </button>
             <button type="button" class="skill-btn" data-skill="heal">
@@ -107,18 +208,19 @@
               <span>치유</span>
               <div class="cd-overlay"></div>
             </button>
-            <button type="button" class="skill-btn" data-skill="guard">
-              <svg viewBox="0 0 24 24" fill="none" stroke="#85cad1" stroke-width="2"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z"/></svg>
-              <span>방진</span>
+            <button type="button" class="skill-btn" data-skill="rally">
+              <svg viewBox="0 0 24 24" fill="none" stroke="#e8cf97" stroke-width="2"><path d="M4 17l6-12 4 8 6-4-4 8z"/></svg>
+              <span>일제</span>
               <div class="cd-overlay"></div>
             </button>
           </div>
         </div>
       </section>
 
-      <!-- 2. WORLD MAP -->
+      <!-- 4. 세계 교역 지도 -->
       <section class="screen" data-screen="map" aria-label="세계 교역 지도">
         <div class="map-container">
+          <button type="button" class="screen-back" id="btnMapBack">← 마을로</button>
           <div class="voyage-pill" id="voyagePill">상단 이동 중</div>
           <div class="map-board">
             <img src="assets/worldmap_bg.jpg" alt="동아시아 교역 지도" class="map-img">
@@ -134,94 +236,60 @@
             </div>
             <div class="map-sheet-meta" id="mapCityMeta">특산물: 고려 홍삼 (+12% 매도)</div>
             <div class="map-sheet-actions">
-              <button type="button" id="btnGoBattleFromMap">전장 복귀</button>
+              <button type="button" id="btnGoTownFromMap">한양 마을로</button>
               <button type="button" class="btn-jade" id="btnSailCity">상단 출항</button>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- 3. MERCHANT EXCHANGE -->
+      <!-- 5. 상단 교역소 · 상재 · 장비 단련 · 용병 고용 · 좌판 데모 -->
       <section class="screen" data-screen="exchange" aria-label="상단 교역소">
-        <div class="exchange-wrap">
-          <!-- Left: Goods / Upgrades / Mercenaries -->
-          <div class="ex-panel">
-            <div class="ex-tabs">
-              <button type="button" class="ex-tab is-active" data-extab="goods">교역품</button>
-              <button type="button" class="ex-tab" data-extab="upgrades">장비 단련</button>
-              <button type="button" class="ex-tab" data-extab="hires">용병 고용</button>
-            </div>
+        <div class="exchange-topbar">
+          <button type="button" class="screen-back" id="btnExchangeBack">← 마을로</button>
+          <div class="ex-tabs" id="exTabs">
+            <button type="button" class="ex-tab is-active" data-extab="goods">교역품</button>
+            <button type="button" class="ex-tab" data-extab="junk">상재 판매</button>
+            <button type="button" class="ex-tab" data-extab="upgrades">장비 단련</button>
+            <button type="button" class="ex-tab" data-extab="hires">용병 고용</button>
+            <button type="button" class="ex-tab" data-extab="stall">좌판</button>
+          </div>
+          <span class="ex-place" id="exPlace">상단 교역소</span>
+        </div>
+        <div class="exchange-wrap" id="exchangeWrap">
+          <div class="ex-panel" id="exPanelList">
+            <div class="ex-list-head" id="exListHead"></div>
             <div class="goods-grid" id="goodsGrid"></div>
           </div>
-
-          <!-- Center: Live Price Chart -->
-          <div class="ex-panel">
-            <div class="chart-head">
-              <h3>시세 동향</h3>
-              <span class="live-badge"><span class="live-dot"></span>실시간 시뮬</span>
-            </div>
-            <div class="chart-paper">
-              <svg id="priceChart" viewBox="0 0 320 150"></svg>
-            </div>
-            <div class="range-row">
-              <button type="button" class="range-btn is-active" data-range="1h">1시간</button>
-              <button type="button" class="range-btn" data-range="24h">24시간</button>
-              <button type="button" class="range-btn" data-range="7d">7일</button>
-            </div>
-          </div>
-
-          <!-- Right: Trade Execution -->
-          <div class="ex-panel">
-            <div class="detail-paper">
-              <div class="detail-head">
-                <h3 id="detailName">고려 홍삼</h3>
-                <span class="origin-tag" id="detailOrigin">개성 · 전설</span>
-              </div>
-              <p style="margin:0;font-size:12px;color:#4e4033;line-height:1.45" id="detailDesc"></p>
-              <div class="detail-price-box">
-                <span class="detail-price-val" id="detailPrice">12,500냥</span>
-                <span id="detailDelta" class="delta-up">+0.0%</span>
-              </div>
-              <div class="stepper">
-                <button type="button" id="btnQtyMinus" aria-label="수량 줄이기">-</button>
-                <div class="stepper-val" id="qtyVal">×1</div>
-                <button type="button" id="btnQtyPlus" aria-label="수량 늘리기">+</button>
-              </div>
-              <div class="trade-btns">
-                <button type="button" class="btn-jade" id="btnBuy">매입</button>
-                <button type="button" class="btn-vermilion" id="btnSell">매도</button>
-              </div>
-              <div class="detail-meta-row">
-                <span id="detailOwned">보유: 0개</span>
-                <span id="detailAvg">보유 물량 없음</span>
-              </div>
-            </div>
-          </div>
+          <div class="ex-panel" id="exPanelCenter"></div>
+          <div class="ex-panel" id="exPanelRight"></div>
         </div>
       </section>
     </main>
 
-    <!-- Bottom Navigation -->
-    <nav class="bottom-nav" aria-label="주요 화면 전환">
-      <button type="button" class="nav-btn is-active" data-tab="battle">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 5L5 19M14 5h5v5M5 14l5 5"/></svg>
-        <span>전장</span>
-      </button>
-      <button type="button" class="nav-btn" data-tab="map">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l-6 3V6l6-3 6 3 6-3v15l-6 3-6-3z"/><path d="M9 3v15M15 6v15"/></svg>
-        <span>교역 지도</span>
-      </button>
-      <button type="button" class="nav-btn" data-tab="exchange">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg>
-        <span>상단 교역소</span>
-      </button>
-    </nav>
+    <!-- 마을 핫스팟 시트 (주막·채집·메뉴) -->
+    <div class="sheet-backdrop" id="sheetBackdrop"></div>
+    <aside class="town-sheet" id="townSheet" aria-hidden="true">
+      <header class="sheet-head">
+        <div>
+          <div class="sheet-kicker" id="sheetKicker"></div>
+          <h3 id="sheetTitle"></h3>
+        </div>
+        <button type="button" class="sheet-close" id="sheetClose">닫기</button>
+      </header>
+      <div class="sheet-body" id="sheetBody"></div>
+    </aside>
   </div>
 
+  <div class="fade-overlay" id="fadeOverlay"></div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</div>
 
-  <script src="data.js"></script>
-  <script src="battle.js"></script>
-  <script src="app.js"></script>
+<script src="data.js"></script>
+<script src="sprites.js"></script>
+<script src="battle.js"></script>
+<script src="town.js"></script>
+<script src="field.js"></script>
+<script src="app.js"></script>
 </body>
 </html>
