@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="ko" data-wide>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <title>만상록</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Walnut & Brass HUD -->
+    <header class="topbar">
+      <div class="brand-group">
+        <div class="seal-emblem" aria-hidden="true">萬商</div>
+        <div class="brand-text">
+          <span class="brand-title">만상록</span>
+          <span class="brand-sub" id="hudCredit">신용 1급</span>
+        </div>
+      </div>
+
+      <div class="hud-center-plate" id="hudCenterTitle">한양 · 한양 외곽 · 1막</div>
+
+      <div class="hud-stats">
+        <div class="stat-pill" aria-label="보유 냥">
+          <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" fill="#c5a66e" stroke="#685232" stroke-width="2"/><rect x="9.5" y="9.5" width="5" height="5" fill="#251c15"/></svg>
+          <span id="hudGold">24,850냥</span>
+        </div>
+        <button type="button" class="icon-btn is-active" id="btnMute" aria-label="효과음 토글">소리</button>
+      </div>
+    </header>
+
+    <!-- 3 Playable Screens -->
+    <main class="screens">
+      <!-- 1. BATTLE (2.5D Quarter-View RTS) -->
+      <section class="screen is-active" data-screen="battle" aria-label="전장 화면">
+        <div class="battle-stage-wrap">
+          <canvas id="battleCanvas"></canvas>
+
+          <div class="battle-overlay-top">
+            <div class="wave-plaque">
+              <span class="wave-plaque-title" id="waveTitle">한양 외곽 · 1막</span>
+              <span class="wave-count" id="waveCount">적 7/7 · 아군 12/12</span>
+            </div>
+            <div class="battle-ctrl-mini">
+              <button type="button" id="btnSelectAll">전체</button>
+              <button type="button" id="btnAuto" class="is-on">AUTO</button>
+              <button type="button" id="btnSpeed">1×</button>
+            </div>
+          </div>
+
+          <div class="skill-aim-hint" id="skillAimHint">전장을 탭해 시전하세요</div>
+
+          <div class="battle-banner" id="battleBanner">
+            <div class="banner-card">
+              <div class="banner-seal" id="bannerSeal">勝</div>
+              <h2 id="bannerTitle">전투 승리</h2>
+              <p id="bannerDesc">전리품과 신용도를 획득했습니다.</p>
+              <div class="banner-actions">
+                <button type="button" id="btnRetry">다시 싸우기</button>
+                <button type="button" class="btn-jade" id="btnNextStage">다음 막 출정</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Walnut & Brass Command Dock -->
+        <div class="battle-dock">
+          <div class="dock-row-top">
+            <div class="minimap-box" aria-label="미니맵">
+              <canvas id="minimapCanvas"></canvas>
+            </div>
+            <div class="squad-strip" id="squadStrip" aria-label="아군 부대 슬롯"></div>
+          </div>
+
+          <div class="dock-row-actions">
+            <button type="button" class="cmd-btn" data-cmd="move">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14m-5-5l5 5-5 5"/></svg>
+              <span>이동</span>
+            </button>
+            <button type="button" class="cmd-btn is-active" data-cmd="attack">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 5L5 19M14 5h5v5M5 14l5 5"/></svg>
+              <span>공격</span>
+            </button>
+            <button type="button" class="cmd-btn" data-cmd="hold">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7l8-4z"/></svg>
+              <span>정지</span>
+            </button>
+            <button type="button" class="cmd-btn" data-cmd="retreat">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg>
+              <span>후퇴</span>
+            </button>
+
+            <div class="dock-divider" aria-hidden="true"></div>
+
+            <button type="button" class="skill-btn" data-skill="barrage">
+              <svg viewBox="0 0 24 24" fill="none" stroke="#f0b65e" stroke-width="2"><circle cx="12" cy="12" r="7"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
+              <span>포격</span>
+              <div class="cd-overlay"></div>
+            </button>
+            <button type="button" class="skill-btn" data-skill="rally">
+              <svg viewBox="0 0 24 24" fill="none" stroke="#e8cf97" stroke-width="2"><path d="M4 17l6-12 4 8 6-4-4 8z"/></svg>
+              <span>일제</span>
+              <div class="cd-overlay"></div>
+            </button>
+            <button type="button" class="skill-btn" data-skill="heal">
+              <svg viewBox="0 0 24 24" fill="none" stroke="#7fd99d" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+              <span>치유</span>
+              <div class="cd-overlay"></div>
+            </button>
+            <button type="button" class="skill-btn" data-skill="guard">
+              <svg viewBox="0 0 24 24" fill="none" stroke="#85cad1" stroke-width="2"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z"/></svg>
+              <span>방진</span>
+              <div class="cd-overlay"></div>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. WORLD MAP -->
+      <section class="screen" data-screen="map" aria-label="세계 교역 지도">
+        <div class="map-container">
+          <div class="voyage-pill" id="voyagePill">상단 이동 중</div>
+          <div class="map-board">
+            <img src="assets/worldmap_bg.jpg" alt="동아시아 교역 지도" class="map-img">
+            <svg class="map-svg-layer" id="mapSvg"></svg>
+            <div id="mapRegions"></div>
+            <div id="mapPins"></div>
+          </div>
+
+          <div class="map-sheet">
+            <div class="map-sheet-head">
+              <h3 id="mapCityName">조선 · 한양</h3>
+              <span class="origin-tag" id="mapCitySpec">고려 홍삼</span>
+            </div>
+            <div class="map-sheet-meta" id="mapCityMeta">특산물: 고려 홍삼 (+12% 매도)</div>
+            <div class="map-sheet-actions">
+              <button type="button" id="btnGoBattleFromMap">전장 복귀</button>
+              <button type="button" class="btn-jade" id="btnSailCity">상단 출항</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. MERCHANT EXCHANGE -->
+      <section class="screen" data-screen="exchange" aria-label="상단 교역소">
+        <div class="exchange-wrap">
+          <!-- Left: Goods / Upgrades / Mercenaries -->
+          <div class="ex-panel">
+            <div class="ex-tabs">
+              <button type="button" class="ex-tab is-active" data-extab="goods">교역품</button>
+              <button type="button" class="ex-tab" data-extab="upgrades">장비 단련</button>
+              <button type="button" class="ex-tab" data-extab="hires">용병 고용</button>
+            </div>
+            <div class="goods-grid" id="goodsGrid"></div>
+          </div>
+
+          <!-- Center: Live Price Chart -->
+          <div class="ex-panel">
+            <div class="chart-head">
+              <h3>시세 동향</h3>
+              <span class="live-badge"><span class="live-dot"></span>실시간 시뮬</span>
+            </div>
+            <div class="chart-paper">
+              <svg id="priceChart" viewBox="0 0 320 150"></svg>
+            </div>
+            <div class="range-row">
+              <button type="button" class="range-btn is-active" data-range="1h">1시간</button>
+              <button type="button" class="range-btn" data-range="24h">24시간</button>
+              <button type="button" class="range-btn" data-range="7d">7일</button>
+            </div>
+          </div>
+
+          <!-- Right: Trade Execution -->
+          <div class="ex-panel">
+            <div class="detail-paper">
+              <div class="detail-head">
+                <h3 id="detailName">고려 홍삼</h3>
+                <span class="origin-tag" id="detailOrigin">개성 · 전설</span>
+              </div>
+              <p style="margin:0;font-size:12px;color:#4e4033;line-height:1.45" id="detailDesc"></p>
+              <div class="detail-price-box">
+                <span class="detail-price-val" id="detailPrice">12,500냥</span>
+                <span id="detailDelta" class="delta-up">+0.0%</span>
+              </div>
+              <div class="stepper">
+                <button type="button" id="btnQtyMinus" aria-label="수량 줄이기">-</button>
+                <div class="stepper-val" id="qtyVal">×1</div>
+                <button type="button" id="btnQtyPlus" aria-label="수량 늘리기">+</button>
+              </div>
+              <div class="trade-btns">
+                <button type="button" class="btn-jade" id="btnBuy">매입</button>
+                <button type="button" class="btn-vermilion" id="btnSell">매도</button>
+              </div>
+              <div class="detail-meta-row">
+                <span id="detailOwned">보유: 0개</span>
+                <span id="detailAvg">보유 물량 없음</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Navigation -->
+    <nav class="bottom-nav" aria-label="주요 화면 전환">
+      <button type="button" class="nav-btn is-active" data-tab="battle">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 5L5 19M14 5h5v5M5 14l5 5"/></svg>
+        <span>전장</span>
+      </button>
+      <button type="button" class="nav-btn" data-tab="map">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l-6 3V6l6-3 6 3 6-3v15l-6 3-6-3z"/><path d="M9 3v15M15 6v15"/></svg>
+        <span>교역 지도</span>
+      </button>
+      <button type="button" class="nav-btn" data-tab="exchange">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg>
+        <span>상단 교역소</span>
+      </button>
+    </nav>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="data.js"></script>
+  <script src="battle.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
