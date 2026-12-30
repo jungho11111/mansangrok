@@ -1,22 +1,33 @@
-// 『만상록(萬商錄)』 v0.2 사냥터 필드 (field.js)
-// 성문 밖 → 2D 쿼터뷰 들판(한양 외곽 · 죽령 고개 · 대관령) · 자유 이동(탭 이동)
-// 배회하는 몬스터 무리(산적 무리 / 멧돼지·늑대 떼 / 흑곰·정예 산적)를 탭하거나 부딪히면
-// 초광각 12인 RTS 전투(battle.js)로 전환된다. 우상단 미니맵에 아군(초록)·무리(빨강)·성문(노랑).
+// 『만상록(萬商錄)』 v0.3 거상식 오픈월드 지도 (field.js)
+// 큰 동아시아 지도(assets/worldmap_bg.jpg)를 카메라 추적 + 드래그 이동 + 확대/축소로 걸어 다니는 오픈월드.
+// · 8개 도시(한양·인천·개성·압록강·부산항·북경·오사카·고아)와 육로/해로 연결망 위를 상단이 직접 이동
+// · 도시를 탭하면 도로를 따라 걸어가 도착 시 입장 (한양은 2D 걷는 마을, 나머지 도시는 도시 장시)
+// · 지도를 배회하는 몬스터 무리(8종)를 탭하거나 부딪히면 초광각 12인 RTS 전투로 전환
+// · 승리 후 [계속 사냥]을 누르면 조우한 바로 그 자리로 복귀한다.
 
 (function () {
   const WORLD_W = 1344;
   const WORLD_H = 756;
-  const CELL = 28;
+  const FONT = "'Pretendard', 'Noto Sans KR', sans-serif";
+  const SERIF = "'Noto Serif KR', 'Batang', 'Pretendard', serif";
 
-  // 들판 통행 불가 영역 (% → px): 강·밭·담장·소나무 숲
-  const FIELD_BLOCKS_PCT = [
-    [0, 0, 100, 18],     // 북쪽 강·논밭 띠
-    [0, 22, 30, 47],     // 농가 + 밭 + 돌담
-    [0, 47, 19, 64],     // 남서쪽 밭·돌담
-    [44, 82, 68, 100],   // 남쪽 돌담
-    [80, 44, 100, 82],   // 동쪽 소나무 숲
-    [71, 56, 80, 74]     // 동쪽 돌담
-  ];
+  // 도시 이름표 배치 (마커 중심 기준 오프셋 px, 정렬)
+  const CITY_LABEL = {
+    hanyang: [0, -25, 'center'],
+    incheon: [-18, 1, 'right'],
+    gaeseong: [-20, 0, 'right'],
+    amrok: [20, -2, 'left'],
+    busan: [18, 12, 'left'],
+    bukgyeong: [0, 27, 'center'],
+    osaka: [-4, 27, 'center'],
+    goa: [20, 2, 'left']
+  };
+
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(x, y, w, h, r);
+    else ctx.rect(x, y, w, h);
+  }
 
   class FieldEngine {
     constructor(canvas, minimap, callbacks) {
@@ -30,129 +41,350 @@
       this.bg = new Image();
       this.bgLoaded = false;
       this.bg.onload = () => { this.bgLoaded = true; };
-      this.bg.src = 'assets/battlefield_bg.jpg';
+      this.bg.src = 'assets/worldmap_bg.jpg';
 
       this.active = false;
-      this.locked = false; // 전투 전환 중 중복 조우 방지
+      this.locked = false;       // 전투·도시 입장 전환 중 중복 조우 방지
       this.time = 0;
       this.lastTs = 0;
       this.rafId = null;
-      this.hoverGroup = -1;
+      this.graceUntil = 0;       // 패배 후 재조우 유예 시간
+      this.lastPackIdx = -1;
+      this.encounterSpot = null;
 
       const D = window.MSR_DATA;
-      const blocksPx = FIELD_BLOCKS_PCT.map(b => [b[0] / 100 * WORLD_W, b[1] / 100 * WORLD_H, b[2] / 100 * WORLD_W, b[3] / 100 * WORLD_H]);
-      this.nav = new window.MSR_Nav(WORLD_W, WORLD_H, CELL, blocksPx);
 
-      // 성문(마을로 돌아가는 길)
-      this.gate = { x: 0.36 * WORLD_W, y: 0.86 * WORLD_H };
-      this.gate.px = this.gate.x;
-      this.gate.py = this.gate.y - 52;
-
-      this.groups = D.fieldGroups.map((g, gi) => ({
-        stageIdx: g.stageIdx, name: g.name, members: g.members,
-        cx: g.x * WORLD_W, cy: g.y * WORLD_H, rad: g.r * WORLD_W,
-        x: g.x * WORLD_W, y: g.y * WORLD_H,
-        dir: gi % 2 ? 1 : -1, phase: gi * 1.7,
-        path: [], wait: 0.4 + gi * 0.8, speed: 24,
-        offsets: g.members.map((_, i) => {
-          const a = (i / g.members.length) * Math.PI * 2 + gi * 0.7;
-          const rr = 17 + (i % 2) * 16;
-          return { x: Math.cos(a) * rr * 1.3, y: Math.sin(a) * rr * 0.62 };
-        })
+      // ── 도시 (px)
+      this.cities = D.cities.map(c => ({
+        id: c.id, name: c.name, seal: c.seal, region: c.region, zone: c.zone,
+        xp: c.x, yp: c.y,
+        px: c.x / 100 * WORLD_W, py: c.y / 100 * WORLD_H,
+        def: c
       }));
+      this.cityById = {};
+      this.cities.forEach(c => { this.cityById[c.id] = c; });
 
-      this.player = { x: D.fieldStart.x * WORLD_W, y: D.fieldStart.y * WORLD_H, dir: 1, phase: 0, moving: false, path: [], target: null, pendingGroup: -1 };
-      this.speed = 170;
-      this.view = { scale: 1, ox: 0, oy: 0, w: 800, h: 500 };
+      // ── 도로·해로 (경유지 폴리라인)
+      this.routes = D.routes.map(r => {
+        const a = this.cityById[r.from], b = this.cityById[r.to];
+        const pts = [{ x: a.px, y: a.py }]
+          .concat((r.via || []).map(v => ({ x: v[0] / 100 * WORLD_W, y: v[1] / 100 * WORLD_H })))
+          .concat([{ x: b.px, y: b.py }]);
+        let len = 0;
+        for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+        return { id: r.id, from: r.from, to: r.to, type: r.type, pts, len };
+      });
+      // 인접 그래프 (양방향)
+      this.adj = {};
+      this.cities.forEach(c => { this.adj[c.id] = []; });
+      this.routes.forEach(r => {
+        this.adj[r.from].push({ to: r.to, pts: r.pts, len: r.len });
+        this.adj[r.to].push({ to: r.from, pts: r.pts.slice().reverse(), len: r.len });
+      });
+
+      // ── 배회 몬스터 무리
+      this.packs = D.monsterPacks.map((p, i) => {
+        const hx = p.x / 100 * WORLD_W, hy = p.y / 100 * WORLD_H;
+        return {
+          idx: i, id: p.id, def: p,
+          name: p.name, foe: p.foe, lv: p.lv, zone: p.zone, members: p.members || [],
+          hx, hy, rad: (p.r || 1.2) / 100 * WORLD_W,
+          x: hx, y: hy, dir: i % 2 ? 1 : -1, phase: i * 1.3,
+          path: [], wait: 0.5 + i * 0.5, speed: 12 + (i % 3) * 2,
+          downUntil: 0,
+          offsets: (p.members || []).map((m, k) => {
+            const a = (k / Math.max(1, p.members.length)) * Math.PI * 2 + i * 0.6;
+            const rr = 12 + (k % 2) * 9;
+            return { x: Math.cos(a) * rr * 1.35, y: Math.sin(a) * rr * 0.6 };
+          })
+        };
+      });
+
+      // ── 플레이어 상단
+      const st = D.worldStart;
+      this.player = {
+        x: st.x / 100 * WORLD_W, y: st.y / 100 * WORLD_H,
+        dir: -1, phase: 0, moving: false,
+        path: [], target: null, pendingCity: null, pendingPack: -1
+      };
+      this.speed = 96; // px/s (도보 상인 행렬)
+
+      // ── 카메라·뷰
+      this.view = { w: 800, h: 500, dpr: 1 };
+      this.baseZoom = 1;
+      this.zoomFactor = 1.1;
+      this.userZoomed = false;
+      this.zoom = 1;
+      this.cam = { x: this.player.x, y: this.player.y };
+      this.follow = true;
+      this.hover = null;        // { kind:'city'|'pack', id/index }
+      this.pointer = { down: false, moved: false, sx: 0, sy: 0, camX: 0, camY: 0, id: -1 };
+      this.lastZone = '';
 
       this.bindEvents();
       this.resize();
+      this.snapCamera();
     }
 
-    bindEvents() {
-      const toWorld = (e) => {
-        const r = this.canvas.getBoundingClientRect();
-        return {
-          x: ((e.clientX - r.left) - this.view.ox) / this.view.scale,
-          y: ((e.clientY - r.top) - this.view.oy) / this.view.scale
-        };
+    // ══════════════════════════════════════════════════════════
+    //  좌표 변환
+    // ══════════════════════════════════════════════════════════
+    toWorld(clientX, clientY) {
+      const r = this.canvas.getBoundingClientRect();
+      const sx = clientX - r.left, sy = clientY - r.top;
+      return {
+        x: this.cam.x + (sx - this.view.w / 2) / this.zoom,
+        y: this.cam.y + (sy - this.view.h / 2) / this.zoom,
+        sx, sy
       };
+    }
+
+    clampCam() {
+      const halfW = this.view.w / (2 * this.zoom);
+      const halfH = this.view.h / (2 * this.zoom);
+      if (halfW * 2 >= WORLD_W) this.cam.x = WORLD_W / 2;
+      else this.cam.x = Math.max(halfW, Math.min(WORLD_W - halfW, this.cam.x));
+      if (halfH * 2 >= WORLD_H) this.cam.y = WORLD_H / 2;
+      else this.cam.y = Math.max(halfH, Math.min(WORLD_H - halfH, this.cam.y));
+    }
+
+    snapCamera() {
+      this.cam.x = this.player.x; this.cam.y = this.player.y;
+      this.clampCam();
+    }
+
+    // ══════════════════════════════════════════════════════════
+    //  이벤트 (탭 이동 · 드래그 이동 · 휠 확대)
+    // ══════════════════════════════════════════════════════════
+    bindEvents() {
+      this.canvas.addEventListener('pointerdown', (e) => {
+        if (!this.active) return;
+        const p = this.toWorld(e.clientX, e.clientY);
+        this.pointer.down = true; this.pointer.moved = false;
+        this.pointer.sx = e.clientX; this.pointer.sy = e.clientY;
+        this.pointer.camX = this.cam.x; this.pointer.camY = this.cam.y;
+        this.pointer.id = e.pointerId;
+        try { this.canvas.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+      });
 
       this.canvas.addEventListener('pointermove', (e) => {
+        if (!this.active) return;
+        if (this.pointer.down) {
+          const dx = e.clientX - this.pointer.sx, dy = e.clientY - this.pointer.sy;
+          if (!this.pointer.moved && Math.hypot(dx, dy) > 8) this.pointer.moved = true;
+          if (this.pointer.moved) {
+            this.follow = false;
+            this.cam.x = this.pointer.camX - dx / this.zoom;
+            this.cam.y = this.pointer.camY - dy / this.zoom;
+            this.clampCam();
+          }
+          return;
+        }
         if (e.pointerType === 'touch') return;
-        const p = toWorld(e);
-        this.hoverGroup = this.groupAt(p.x, p.y);
-        this.canvas.style.cursor = this.hoverGroup >= 0 ? 'pointer' : 'default';
+        const p = this.toWorld(e.clientX, e.clientY);
+        this.hover = this.hitAt(p.x, p.y);
+        this.canvas.style.cursor = this.hover ? 'pointer' : 'grab';
       });
 
-      this.canvas.addEventListener('pointerdown', (e) => {
-        if (!this.active || this.locked) return;
-        const p = toWorld(e);
-        // 성문 표지
-        if (Math.abs(p.x - this.gate.px) < 52 && Math.abs(p.y - this.gate.py) < 20) {
-          this.walkToGate();
-          return;
-        }
-        const gi = this.groupAt(p.x, p.y);
-        if (gi >= 0) {
-          this.player.pendingGroup = gi;
-          const g = this.groups[gi];
-          this.player.path = this.nav.findPath(this.player.x, this.player.y, g.x, g.y);
-          this.player.target = { x: g.x, y: g.y };
-          this.cb.sfx && this.cb.sfx('click');
-          return;
-        }
-        const dest = this.nav.nearestFree(Math.max(20, Math.min(WORLD_W - 20, p.x)), Math.max(30, Math.min(WORLD_H - 14, p.y)), 10);
-        if (!dest) return;
-        this.player.path = this.nav.findPath(this.player.x, this.player.y, dest.x, dest.y);
-        this.player.target = this.player.path.length ? this.player.path[this.player.path.length - 1] : null;
-        this.player.pendingGroup = -1;
-        if (this.player.path.length) this.cb.sfx && this.cb.sfx('step');
-      });
+      const endPointer = (e) => {
+        if (!this.pointer.down) return;
+        const wasMoved = this.pointer.moved;
+        this.pointer.down = false; this.pointer.moved = false;
+        try { this.canvas.releasePointerCapture(this.pointer.id); } catch (err) { /* ignore */ }
+        if (!this.active || wasMoved) return;
+        const p = this.toWorld(e.clientX, e.clientY);
+        this.handleTap(p.x, p.y);
+      };
+      this.canvas.addEventListener('pointerup', endPointer);
+      this.canvas.addEventListener('pointercancel', () => { this.pointer.down = false; this.pointer.moved = false; });
+
+      this.canvas.addEventListener('wheel', (e) => {
+        if (!this.active) return;
+        e.preventDefault();
+        const dir = e.deltaY > 0 ? -1 : 1;
+        this.zoomBy(dir);
+      }, { passive: false });
     }
 
-    groupAt(x, y) {
-      for (let i = 0; i < this.groups.length; i++) {
-        const g = this.groups[i];
-        if (Math.hypot(x - g.x, y - (g.y - 14)) < 52) return i;
+    zoomBy(step) {
+      this.userZoomed = true;
+      this.zoomFactor = Math.max(0.92, Math.min(2.6, this.zoomFactor + step * 0.18));
+      this.zoom = this.baseZoom * this.zoomFactor;
+      this.clampCam();
+    }
+
+    hitAt(x, y) {
+      // 도시 (전환 중이어도 하이라이트용으로는 허용)
+      for (const c of this.cities) {
+        if (Math.hypot(x - c.px, y - c.py) < 22) return { kind: 'city', id: c.id };
+      }
+      for (const g of this.packs) {
+        if (g.downUntil > this.time) continue;
+        if (Math.hypot(x - g.x, y - (g.y - 10)) < 28) return { kind: 'pack', index: g.idx };
         for (let k = 0; k < g.offsets.length; k++) {
-          if (Math.hypot(x - (g.x + g.offsets[k].x), y - (g.y + g.offsets[k].y - 8)) < 18) return i;
+          const o = g.offsets[k];
+          if (Math.hypot(x - (g.x + o.x), y - (g.y + o.y - 8)) < 16) return { kind: 'pack', index: g.idx };
         }
       }
-      return -1;
+      return null;
     }
 
-    walkToGate() {
-      this.player.pendingGroup = -1;
-      this.player.path = this.nav.findPath(this.player.x, this.player.y, this.gate.x, this.gate.y);
-      this.player.target = this.player.path.length ? this.player.path[this.player.path.length - 1] : null;
+    handleTap(x, y) {
+      if (this.locked) return;
+      const hit = this.hitAt(x, y);
+      if (hit && hit.kind === 'city') { this.walkToCity(hit.id); return; }
+      if (hit && hit.kind === 'pack') { this.walkToPack(hit.index); return; }
+      // 빈 땅 탭 → 그 자리로 도보 이동
+      const dest = { x: Math.max(14, Math.min(WORLD_W - 14, x)), y: Math.max(20, Math.min(WORLD_H - 10, y)) };
+      const P = this.player;
+      P.pendingCity = null; P.pendingPack = -1;
+      P.path = [dest]; P.target = dest;
+      this.follow = true;
+      this.cb.sfx && this.cb.sfx('step');
     }
 
-    respawn() {
-      const D = window.MSR_DATA;
+    // ══════════════════════════════════════════════════════════
+    //  경로 (도시 간 도로망 다익스트라 + 폴리라인)
+    // ══════════════════════════════════════════════════════════
+    nearestCity(x, y) {
+      let best = this.cities[0], bd = Infinity;
+      for (const c of this.cities) {
+        const d = Math.hypot(c.px - x, c.py - y);
+        if (d < bd) { bd = d; best = c; }
+      }
+      return best;
+    }
+
+    roadPath(sx, sy, targetCity) {
+      const start = this.nearestCity(sx, sy);
+      if (start.id === targetCity.id) return [{ x: targetCity.px, y: targetCity.py }];
+      // 다익스트라
+      const dist = {}, prev = {}, done = {};
+      this.cities.forEach(c => { dist[c.id] = Infinity; });
+      dist[start.id] = 0;
+      for (;;) {
+        let u = null, ud = Infinity;
+        for (const c of this.cities) {
+          if (!done[c.id] && dist[c.id] < ud) { ud = dist[c.id]; u = c.id; }
+        }
+        if (u == null) break;
+        if (u === targetCity.id) break;
+        done[u] = true;
+        for (const e of this.adj[u]) {
+          if (done[e.to]) continue;
+          const nd = ud + e.len;
+          if (nd < dist[e.to]) { dist[e.to] = nd; prev[e.to] = { from: u, pts: e.pts }; }
+        }
+      }
+      if (!prev[targetCity.id]) return [{ x: targetCity.px, y: targetCity.py }];
+      const segs = [];
+      let cur = targetCity.id, guard = 0;
+      while (cur !== start.id && prev[cur] && guard++ < 20) {
+        segs.unshift(prev[cur].pts);
+        cur = prev[cur].from;
+      }
+      const out = [];
+      // 시작 지점 → 출발 도시
+      out.push({ x: start.px, y: start.py });
+      segs.forEach(seg => { seg.forEach(pt => out.push({ x: pt.x, y: pt.y })); });
+      // 중복 제거
+      return out.filter((p, i) => i === 0 || Math.hypot(p.x - out[i - 1].x, p.y - out[i - 1].y) > 1.5);
+    }
+
+    walkToCity(cityId) {
+      const c = this.cityById[cityId];
+      if (!c || this.locked) return;
+      const P = this.player;
+      if (Math.hypot(c.px - P.x, c.py - P.y) < 22) { this.arriveCity(c); return; }
+      P.pendingCity = cityId; P.pendingPack = -1;
+      P.path = this.roadPath(P.x, P.y, c);
+      P.target = P.path.length ? P.path[P.path.length - 1] : null;
+      this.follow = true;
+      this.cb.sfx && this.cb.sfx('click');
+    }
+
+    walkToPack(idx) {
+      const g = this.packs[idx];
+      if (!g || this.locked || g.downUntil > this.time) return;
+      const P = this.player;
+      P.pendingPack = idx; P.pendingCity = null;
+      P.path = [{ x: g.x, y: g.y }];
+      P.target = { x: g.x, y: g.y };
+      this.follow = true;
+      this.cb.sfx && this.cb.sfx('click');
+    }
+
+    arriveCity(c) {
+      this.locked = true;
+      const P = this.player;
+      P.path = []; P.target = null; P.pendingCity = null; P.pendingPack = -1; P.moving = false;
+      this.cb.sfx && this.cb.sfx('click');
+      this.cb.onCityArrive && this.cb.onCityArrive(c.id);
+    }
+
+    // 성문 밖 → 한양 앞 오픈월드로
+    enterFromTown() {
+      const st = window.MSR_DATA.worldStart;
       this.locked = false;
-      this.player.x = D.fieldStart.x * WORLD_W; this.player.y = D.fieldStart.y * WORLD_H;
-      this.player.path = []; this.player.target = null; this.player.pendingGroup = -1; this.player.moving = false;
-      this.groups.forEach((g, gi) => {
-        g.x = g.cx + (Math.random() - 0.5) * g.rad * 0.7;
-        g.y = g.cy + (Math.random() - 0.5) * g.rad * 0.5;
-        const free = this.nav.nearestFree(g.x, g.y, 6);
-        if (free) { g.x = free.x; g.y = free.y; }
-        g.path = []; g.wait = 0.8 + gi * 0.5;
-      });
+      const P = this.player;
+      P.x = st.x / 100 * WORLD_W; P.y = st.y / 100 * WORLD_H;
+      P.path = []; P.target = null; P.pendingCity = null; P.pendingPack = -1; P.moving = false;
+      P.dir = -1;
+      this.follow = true;
+      this.snapCamera();
     }
 
+    // 빠른 이동/역참 도착 등으로 특정 도시 앞에 상단 배치
+    placeAtCity(cityId) {
+      const c = this.cityById[cityId];
+      if (!c) return;
+      this.locked = false;
+      const P = this.player;
+      P.x = c.px + 14; P.y = c.py + 20;
+      P.path = []; P.target = null; P.pendingCity = null; P.pendingPack = -1; P.moving = false;
+      this.follow = true;
+      this.snapCamera();
+    }
+
+    // 전투에서 복귀 — 조우한 바로 그 자리 그대로
+    resumeAfterBattle(win) {
+      const g = this.packs[this.lastPackIdx];
+      if (g) {
+        if (win) {
+          g.downUntil = this.time + 26;
+          g.x = g.hx; g.y = g.hy; g.path = []; g.wait = 2.5;
+        } else {
+          // 패배: 무리를 소굴로 돌려보내고 잠시 재조우를 막는다
+          g.x = g.hx; g.y = g.hy; g.path = []; g.wait = 2.5;
+          this.graceUntil = this.time + 3.5;
+          const P = this.player;
+          const dx = P.x - g.hx, dy = P.y - g.hy, d = Math.hypot(dx, dy) || 1;
+          P.x += (dx / d) * 30; P.y += (dy / d) * 30;
+        }
+      }
+      const P = this.player;
+      this.locked = false;
+      P.path = []; P.target = null; P.pendingCity = null; P.pendingPack = -1; P.moving = false;
+      this.follow = true;
+      this.clampCam();
+    }
+
+    // ══════════════════════════════════════════════════════════
+    //  크기·활성화·루프
+    // ══════════════════════════════════════════════════════════
     resize() {
       const rect = this.canvas.parentElement.getBoundingClientRect();
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       this.view.w = Math.max(240, rect.width);
       this.view.h = Math.max(160, rect.height);
+      this.view.dpr = dpr;
       this.canvas.width = Math.round(this.view.w * dpr);
       this.canvas.height = Math.round(this.view.h * dpr);
       this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      this.view.scale = Math.max(this.view.w / WORLD_W, this.view.h / WORLD_H);
-      this.view.ox = (this.view.w - WORLD_W * this.view.scale) / 2;
-      this.view.oy = (this.view.h - WORLD_H * this.view.scale) / 2;
+      this.baseZoom = Math.max(this.view.w / WORLD_W, this.view.h / WORLD_H);
+      if (!this.userZoomed) this.zoomFactor = this.view.w < 900 ? 1.3 : 1.1;
+      this.zoom = this.baseZoom * this.zoomFactor;
+      this.clampCam();
 
       const mrect = this.mini.parentElement ? this.mini.parentElement.getBoundingClientRect() : { width: 0, height: 0 };
       if (mrect.width > 0 && mrect.height > 0) {
@@ -164,7 +396,7 @@
 
     setActive(on) {
       this.active = !!on;
-      if (on) { this.resize(); this.lastTs = performance.now(); }
+      if (on) { this.resize(); this.lastTs = performance.now(); this.snapCamera(); }
     }
 
     start() {
@@ -179,11 +411,14 @@
       this.rafId = requestAnimationFrame(loop);
     }
 
+    // ══════════════════════════════════════════════════════════
+    //  업데이트
+    // ══════════════════════════════════════════════════════════
     update(dt) {
       this.time += dt;
       const P = this.player;
 
-      // ── 플레이어 이동
+      // ── 상단 이동
       P.moving = false;
       if (P.path.length) {
         let step = this.speed * dt;
@@ -192,15 +427,19 @@
           const dx = wp.x - P.x, dy = wp.y - P.y;
           const d = Math.hypot(dx, dy);
           if (d <= step) { P.x = wp.x; P.y = wp.y; step -= d; P.path.shift(); }
-          else { P.x += (dx / d) * step; P.y += (dy / d) * step; P.dir = dx >= 0 ? 1 : -1; P.phase += step * 0.075; P.moving = true; step = 0; }
+          else {
+            P.x += (dx / d) * step; P.y += (dy / d) * step;
+            P.dir = dx >= 0 ? 1 : -1; P.phase += step * 0.085; P.moving = true; step = 0;
+          }
         }
         if (P.moving && P.path[0]) P.dir = (P.path[0].x - P.x) >= 0 ? 1 : -1;
       }
-      if (!P.moving) P.phase += dt * 1.6;
+      if (!P.moving) P.phase += dt * 1.5;
       if (!P.path.length) P.target = null;
 
       // ── 몬스터 무리 배회
-      for (const g of this.groups) {
+      for (const g of this.packs) {
+        if (g.downUntil > this.time) { g.path = []; continue; }
         if (g.path.length) {
           let step = g.speed * dt;
           while (step > 0 && g.path.length) {
@@ -208,194 +447,397 @@
             const dx = wp.x - g.x, dy = wp.y - g.y;
             const d = Math.hypot(dx, dy);
             if (d <= step) { g.x = wp.x; g.y = wp.y; step -= d; g.path.shift(); }
-            else { g.x += (dx / d) * step; g.y += (dy / d) * step; g.dir = dx >= 0 ? 1 : -1; g.phase += step * 0.11; step = 0; }
+            else { g.x += (dx / d) * step; g.y += (dy / d) * step; g.dir = dx >= 0 ? 1 : -1; g.phase += step * 0.13; step = 0; }
           }
-          if (!g.path.length) g.wait = 1.2 + Math.random() * 2.6;
+          if (!g.path.length) g.wait = 1.4 + Math.random() * 2.4;
         } else {
           g.wait -= dt;
           if (g.wait <= 0) {
             const a = Math.random() * Math.PI * 2, rr = Math.random() * g.rad;
-            const dest = this.nav.nearestFree(g.cx + Math.cos(a) * rr, g.cy + Math.sin(a) * rr * 0.62, 5);
-            if (dest) { g.path = this.nav.findPath(g.x, g.y, dest.x, dest.y); if (!g.path.length) g.wait = 1.0; }
-            else g.wait = 1.0;
+            const nx = Math.max(16, Math.min(WORLD_W - 16, g.hx + Math.cos(a) * rr));
+            const ny = Math.max(16, Math.min(WORLD_H - 16, g.hy + Math.sin(a) * rr * 0.66));
+            g.path = [{ x: nx, y: ny }];
           }
         }
       }
 
+      // ── 카메라 추적
+      if (this.follow) {
+        const k = 1 - Math.pow(0.001, dt);
+        this.cam.x += (P.x - this.cam.x) * k;
+        this.cam.y += (P.y - this.cam.y) * k;
+        this.clampCam();
+      }
+
+      // 구역 이름 변경 알림
+      const zone = this.zoneLabel();
+      if (zone !== this.lastZone) { this.lastZone = zone; this.cb.onZone && this.cb.onZone(zone); }
+
       if (this.locked) return;
 
-      // ── 조우 판정: 탭한 무리 추격 / 부딪힘
-      if (P.pendingGroup >= 0) {
-        const g = this.groups[P.pendingGroup];
-        const d = Math.hypot(g.x - P.x, g.y - P.y);
-        if (d < 48) { this.triggerEncounter(g); return; }
-        // 무리가 움직이면 경로 갱신
-        if (!P.path.length || !P.target || Math.hypot(P.target.x - g.x, P.target.y - g.y) > 26) {
-          P.path = this.nav.findPath(P.x, P.y, g.x, g.y);
-          P.target = { x: g.x, y: g.y };
-        }
-      } else {
-        for (const g of this.groups) {
-          if (Math.hypot(g.x - P.x, g.y - P.y) < 42) { this.triggerEncounter(g); return; }
+      // ── 탭한 무리 추격
+      if (P.pendingPack >= 0) {
+        const g = this.packs[P.pendingPack];
+        if (!g || g.downUntil > this.time) { P.pendingPack = -1; }
+        else {
+          const d = Math.hypot(g.x - P.x, g.y - P.y);
+          if (d < 34) { this.triggerEncounter(g); return; }
+          P.path = [{ x: g.x, y: g.y }];
         }
       }
 
-      // ── 성문 도착 → 마을로
-      if (P.pendingGroup < 0 && !P.path.length && Math.hypot(this.gate.x - P.x, this.gate.y - P.y) < 30) {
-        this.locked = true;
-        this.cb.onTown && this.cb.onTown();
+      // ── 조우 판정 (부딪힘)
+      if (this.time > this.graceUntil) {
+        for (const g of this.packs) {
+          if (g.downUntil > this.time) continue;
+          if (Math.hypot(g.x - P.x, g.y - P.y) < 26) { this.triggerEncounter(g); return; }
+        }
+      }
+
+      // ── 도시 도착 판정
+      if (P.pendingCity) {
+        const c = this.cityById[P.pendingCity];
+        if (c && Math.hypot(c.px - P.x, c.py - P.y) < 22) { this.arriveCity(c); return; }
+        if (c && !P.path.length && Math.hypot(c.px - P.x, c.py - P.y) < 30) { this.arriveCity(c); return; }
       }
     }
 
     triggerEncounter(g) {
       this.locked = true;
-      this.player.path = [];
-      this.player.pendingGroup = -1;
+      this.lastPackIdx = g.idx;
+      const P = this.player;
+      P.path = []; P.target = null; P.pendingPack = -1; P.pendingCity = null; P.moving = false;
+      this.encounterSpot = { x: P.x, y: P.y };
       this.cb.sfx && this.cb.sfx('horn');
-      this.cb.onEncounter && this.cb.onEncounter(g.stageIdx, g.name);
+      this.cb.onEncounter && this.cb.onEncounter(g.idx);
     }
 
+    zoneLabel() {
+      const P = this.player;
+      const curId = (this.cb.getCityId && this.cb.getCityId()) || '';
+      let c = this.cities[0], dc = Infinity;
+      for (const cc of this.cities) {
+        const raw = Math.hypot(cc.px - P.x, cc.py - P.y);
+        const d = (cc.id === curId && raw < 70) ? raw * 0.35 : raw;
+        if (d < dc) { dc = d; c = cc; }
+      }
+      const dcRaw = Math.hypot(c.px - P.x, c.py - P.y);
+      let best = null, bd = Infinity;
+      for (const g of this.packs) {
+        if (g.downUntil > this.time) continue;
+        const d = Math.hypot(g.hx - P.x, g.hy - P.y);
+        if (d < g.rad + 46 && d < bd) { bd = d; best = g; }
+      }
+      if (best && bd < Math.min(dc, dcRaw)) {
+        const region = this.nearestCity(best.hx, best.hy).region;
+        return `${region} · ${best.zone}`;
+      }
+      return `${c.region} · ${c.zone}`;
+    }
+
+    // ══════════════════════════════════════════════════════════
+    //  렌더링
+    // ══════════════════════════════════════════════════════════
     render() {
       const ctx = this.ctx;
-      const { w, h, scale, ox, oy } = this.view;
+      const { w, h } = this.view;
       ctx.clearRect(0, 0, w, h);
-      ctx.fillStyle = '#19130d'; ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#17120c'; ctx.fillRect(0, 0, w, h);
 
       ctx.save();
-      ctx.translate(ox, oy);
-      ctx.scale(scale, scale);
+      ctx.translate(w / 2, h / 2);
+      ctx.scale(this.zoom, this.zoom);
+      ctx.translate(-this.cam.x, -this.cam.y);
 
       if (this.bgLoaded) ctx.drawImage(this.bg, 0, 0, WORLD_W, WORLD_H);
-      else { ctx.fillStyle = '#5c5439'; ctx.fillRect(0, 0, WORLD_W, WORLD_H); }
+      else { ctx.fillStyle = '#c9b58d'; ctx.fillRect(0, 0, WORLD_W, WORLD_H); }
 
-      // 비네트
-      const vig = ctx.createRadialGradient(WORLD_W * 0.5, WORLD_H * 0.5, WORLD_W * 0.26, WORLD_W * 0.5, WORLD_H * 0.5, WORLD_W * 0.75);
-      vig.addColorStop(0, 'rgba(0,0,0,0)');
-      vig.addColorStop(1, 'rgba(22,15,8,0.32)');
-      ctx.fillStyle = vig; ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+      this.drawRegions(ctx);
+      this.drawRoutes(ctx);
+      this.drawPath(ctx);
 
-      const P = this.player;
-
-      // 경로 점선 + 목적지 점
-      if (P.path.length && P.target) {
-        ctx.save();
-        ctx.strokeStyle = 'rgba(108,240,136,0.95)';
-        ctx.lineWidth = 2.2;
-        ctx.setLineDash([8, 7]);
-        ctx.lineDashOffset = -this.time * 26;
-        ctx.lineCap = 'round';
-        ctx.beginPath(); ctx.moveTo(P.x, P.y - 1);
-        for (const wp of P.path) ctx.lineTo(wp.x, wp.y - 1);
-        ctx.stroke();
-        ctx.restore();
-      }
-      // 탭한 무리 조준 링
-      if (P.pendingGroup >= 0) {
-        const g = this.groups[P.pendingGroup];
-        ctx.save();
-        ctx.strokeStyle = 'rgba(104,232,250,0.9)';
-        ctx.lineWidth = 2.4;
-        ctx.setLineDash([10, 7]);
-        ctx.lineDashOffset = this.time * 26;
-        ctx.beginPath(); ctx.ellipse(g.x, g.y + 4, 58, 30, 0, 0, Math.PI * 2); ctx.stroke();
-        ctx.restore();
-      }
-
-      // Y 정렬 엔티티
+      // 몬스터 구성원 (Y 정렬) → 명패 → 도시(항상 이름이 가리지 않게 위에) → 내 상단
       const ents = [];
-      this.groups.forEach((g, gi) => {
-        g.members.forEach((m, mi) => {
-          const off = g.offsets[mi];
+      for (const g of this.packs) {
+        if (g.downUntil > this.time) continue;
+        g.members.forEach((m, k) => {
+          const o = g.offsets[k] || { x: 0, y: 0 };
           ents.push({
-            y: g.y + off.y + 8, kind: 'mob', gi, mi, role: m,
-            x: g.x + off.x + Math.sin(this.time * 1.3 + mi) * 2.5,
-            yy: g.y + off.y + Math.sin(this.time * 1.7 + mi * 1.3) * 1.5
+            y: g.y + o.y + 10, kind: 'mob', g, role: m, k,
+            x: g.x + o.x + Math.sin(this.time * 1.2 + k) * 2.2,
+            yy: g.y + o.y + Math.sin(this.time * 1.6 + k * 1.3) * 1.4
           });
         });
-      });
-      ents.push({ y: P.y, kind: 'player' });
-      ents.push({ y: this.gate.y, kind: 'gate' });
+      }
       ents.sort((a, b) => a.y - b.y);
-
       for (const e of ents) {
-        if (e.kind === 'mob') {
-          const g = this.groups[e.gi];
+        const g = e.g;
+        ctx.save();
+        ctx.translate(e.x, e.yy + 8);
+        ctx.fillStyle = 'rgba(18,12,8,0.36)';
+        ctx.beginPath(); ctx.ellipse(0, 1, e.role === 'beast' ? 24 : (e.role === 'tiger' ? 18 : 11), e.role === 'beast' ? 10 : (e.role === 'tiger' ? 7.5 : 4.6), 0, 0, Math.PI * 2); ctx.fill();
+        ctx.scale(g.dir, 1);
+        if (window.MSR_Sprite) {
           ctx.save();
-          ctx.translate(e.x, e.yy + 8);
-          // 접촉 그림자
-          ctx.fillStyle = 'rgba(18,12,8,0.4)';
-          ctx.beginPath(); ctx.ellipse(0, 1, e.role === 'bear' ? 18 : 11, e.role === 'bear' ? 8 : 4.6, 0, 0, Math.PI * 2); ctx.fill();
-          ctx.scale(g.dir, 1);
-          if (window.MSR_Sprite) {
-            ctx.save();
-            ctx.scale(0.95, 0.95);
-            window.MSR_Sprite.unit(ctx, e.role, { phase: g.phase + e.mi * 0.8, moving: g.path.length > 0, attackAnim: 0, time: this.time, variant: e.mi % 2 });
-            ctx.restore();
-          }
-          ctx.restore();
-        } else if (e.kind === 'player') {
-          ctx.save();
-          ctx.translate(P.x, P.y);
-          ctx.strokeStyle = 'rgba(104,238,132,0.95)'; ctx.lineWidth = 1.9;
-          ctx.beginPath(); ctx.ellipse(0, 1.5, 15, 6.6, 0, 0, Math.PI * 2); ctx.stroke();
-          ctx.strokeStyle = 'rgba(104,238,132,0.32)'; ctx.lineWidth = 4.4;
-          ctx.beginPath(); ctx.ellipse(0, 1.5, 15, 6.6, 0, 0, Math.PI * 2); ctx.stroke();
-          ctx.fillStyle = 'rgba(18,12,7,0.42)';
-          ctx.beginPath(); ctx.ellipse(0, 1.2, 12, 4.8, 0, 0, Math.PI * 2); ctx.fill();
-          const bob = P.moving ? Math.abs(Math.sin(P.phase)) * 1.6 : Math.sin(P.phase * 0.8) * 0.5;
-          ctx.translate(0, -bob);
-          ctx.scale(P.dir, 1);
-          if (window.MSR_Sprite) window.MSR_Sprite.merchant(ctx, { phase: P.phase, moving: P.moving, time: this.time });
-          ctx.restore();
-        } else if (e.kind === 'gate') {
-          // 성문 표지 (돌기둥 + 명패)
-          const gx = this.gate.x, gy = this.gate.y;
-          ctx.save();
-          ctx.fillStyle = 'rgba(18,12,7,0.4)';
-          ctx.beginPath(); ctx.ellipse(gx, gy + 2, 22, 8, 0, 0, Math.PI * 2); ctx.fill();
-          // 작은 이정표 기둥
-          ctx.fillStyle = '#6a4c2e'; ctx.strokeStyle = '#1a120c'; ctx.lineWidth = 1.4;
-          ctx.beginPath(); ctx.rect(gx - 3, gy - 44, 6, 46); ctx.fill(); ctx.stroke();
-          ctx.fillStyle = '#d9c8a2'; ctx.strokeStyle = '#1a120c'; ctx.lineWidth = 1.2;
-          ctx.beginPath(); ctx.moveTo(gx - 30, gy - 58); ctx.lineTo(gx + 22, gy - 58); ctx.lineTo(gx + 34, gy - 50); ctx.lineTo(gx + 22, gy - 42); ctx.lineTo(gx - 30, gy - 42); ctx.closePath(); ctx.fill(); ctx.stroke();
-          ctx.fillStyle = '#3a2616'; ctx.font = "700 13px 'Pretendard', sans-serif"; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-          ctx.fillText('한양 성문', gx + 1, gy - 50);
+          ctx.scale(0.84, 0.84);
+          window.MSR_Sprite.unit(ctx, e.role, { phase: g.phase + e.k * 0.8, moving: g.path.length > 0, attackAnim: 0, time: this.time, variant: e.k % 2 });
           ctx.restore();
         }
+        ctx.restore();
       }
 
       // 무리 명패
-      this.groups.forEach((g) => {
-        const stage = window.MSR_DATA.stages[g.stageIdx];
-        const label = `${g.name} · ${stage.enemies.length}기`;
-        ctx.save();
-        ctx.font = "700 13px 'Pretendard', sans-serif";
-        const tw = ctx.measureText(label).width;
-        const bw = tw + 26, bh = 24;
-        const x0 = g.x - bw / 2, y0 = g.y - 78 + Math.sin(this.time * 2 + g.stageIdx) * 1.4;
-        ctx.beginPath();
-        if (ctx.roundRect) ctx.roundRect(x0, y0, bw, bh, 6); else ctx.rect(x0, y0, bw, bh);
-        ctx.fillStyle = this.hoverGroup === g.stageIdx || P.pendingGroup === g.stageIdx ? 'rgba(74,26,20,0.94)' : 'rgba(38,22,16,0.88)';
-        ctx.fill();
-        ctx.strokeStyle = P.pendingGroup === g.stageIdx ? '#f4705c' : '#b8523f';
-        ctx.lineWidth = 1.6; ctx.stroke();
-        ctx.beginPath();
-        ctx.moveTo(g.x - 5, y0 + bh - 1); ctx.lineTo(g.x, y0 + bh + 6); ctx.lineTo(g.x + 5, y0 + bh - 1); ctx.closePath();
-        ctx.fillStyle = 'rgba(38,22,16,0.88)'; ctx.fill(); ctx.strokeStyle = '#b8523f'; ctx.lineWidth = 1.2; ctx.stroke();
-        // 붉은 점
-        ctx.fillStyle = '#e05446'; ctx.beginPath(); ctx.arc(x0 + 11, y0 + 12, 3.4, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#f7e6cf'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-        ctx.fillText(label, x0 + 19, y0 + 12.5);
-        // 등급 표시(막)
-        ctx.font = "700 10.5px 'Pretendard', sans-serif";
-        const sub = stage.subtitle;
-        ctx.fillStyle = '#d8a48c'; ctx.textAlign = 'center';
-        ctx.fillText(sub, g.x, y0 - 6);
-        ctx.restore();
-      });
+      for (const g of this.packs) {
+        if (g.downUntil > this.time) continue;
+        this.drawPackLabel(ctx, g);
+      }
+
+      // 도시 마커 (몬스터·명패 위에 그려 이름이 가리지 않게)
+      const curCityId = (this.cb.getCityId && this.cb.getCityId()) || '';
+      for (const c of this.cities) this.drawCity(ctx, c, c.id === curCityId);
+
+      this.drawPlayer(ctx);
 
       ctx.restore();
+
       this.renderMinimap();
+    }
+
+    drawRegions(ctx) {
+      const regs = window.MSR_DATA.regions || [];
+      ctx.save();
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = `700 30px ${SERIF}`;
+      regs.forEach(r => {
+        const x = r.x / 100 * WORLD_W, y = r.y / 100 * WORLD_H;
+        ctx.fillStyle = 'rgba(52,36,20,0.34)';
+        ctx.fillText(r.name, x + 1.4, y + 1.4);
+        ctx.fillStyle = 'rgba(246,236,214,0.85)';
+        ctx.fillText(r.name, x, y);
+      });
+      ctx.restore();
+    }
+
+    strokePolyline(ctx, pts) {
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+      ctx.stroke();
+    }
+
+    drawRoutes(ctx) {
+      ctx.save();
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      for (const r of this.routes) {
+        if (r.type === 'sea') {
+          ctx.setLineDash([9, 8]);
+          ctx.lineDashOffset = -this.time * 8;
+          ctx.strokeStyle = 'rgba(30,46,54,0.5)'; ctx.lineWidth = 5.2;
+          this.strokePolyline(ctx, r.pts);
+          ctx.strokeStyle = 'rgba(222,236,232,0.85)'; ctx.lineWidth = 2.2;
+          this.strokePolyline(ctx, r.pts);
+        } else {
+          ctx.setLineDash([]);
+          ctx.strokeStyle = 'rgba(52,35,18,0.55)'; ctx.lineWidth = 5.6;
+          this.strokePolyline(ctx, r.pts);
+          ctx.strokeStyle = '#e6cf9a'; ctx.lineWidth = 2.6;
+          this.strokePolyline(ctx, r.pts);
+          ctx.strokeStyle = 'rgba(110,78,42,0.55)'; ctx.lineWidth = 1.0;
+          ctx.setLineDash([5, 7]);
+          this.strokePolyline(ctx, r.pts);
+        }
+      }
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+
+    drawCity(ctx, c, isCurrent) {
+      const hovered = this.hover && this.hover.kind === 'city' && this.hover.id === c.id;
+      const pending = this.player.pendingCity === c.id;
+      const R = 13.5;
+
+      ctx.save();
+      ctx.translate(c.px, c.py);
+
+      // 바닥 그림자 + 선택 링
+      ctx.fillStyle = 'rgba(20,14,8,0.35)';
+      ctx.beginPath(); ctx.ellipse(0, 4, R + 5, (R + 5) * 0.5, 0, 0, Math.PI * 2); ctx.fill();
+
+      if (hovered || pending) {
+        ctx.strokeStyle = pending ? 'rgba(244,208,85,0.95)' : 'rgba(246,236,214,0.9)';
+        ctx.lineWidth = 2.4;
+        ctx.setLineDash(pending ? [7, 5] : []);
+        ctx.lineDashOffset = -this.time * 18;
+        ctx.beginPath(); ctx.ellipse(0, 3, R + 9, (R + 9) * 0.62, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      if (isCurrent) {
+        ctx.strokeStyle = 'rgba(155,63,50,0.75)'; ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.ellipse(0, 3, R + 6, (R + 6) * 0.6, 0, 0, Math.PI * 2); ctx.stroke();
+      }
+
+      // 원형 인장 배지
+      ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2);
+      ctx.fillStyle = isCurrent ? '#9b3f32' : (hovered ? '#f6ecd6' : '#efe1c4');
+      ctx.fill();
+      ctx.lineWidth = 2.4; ctx.strokeStyle = isCurrent ? '#f6ebd5' : '#3a2a1a';
+      ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, R - 3.2, 0, Math.PI * 2);
+      ctx.lineWidth = 1; ctx.strokeStyle = isCurrent ? 'rgba(246,235,213,0.5)' : 'rgba(110,78,42,0.55)';
+      ctx.stroke();
+
+      // 인장 글자
+      ctx.fillStyle = isCurrent ? '#f6ebd5' : '#3a2a1a';
+      ctx.font = `700 14px ${SERIF}`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(c.seal, 0, 1);
+
+      // 이름표
+      const lp = CITY_LABEL[c.id] || [0, 26, 'center'];
+      const label = c.name;
+      ctx.font = `700 12.5px ${FONT}`;
+      const tw = ctx.measureText(label).width;
+      const bw = tw + 16, bh = 19;
+      let lx, ly;
+      if (lp[2] === 'left') { lx = lp[0]; ly = lp[1]; ctx.textAlign = 'left'; }
+      else if (lp[2] === 'right') { lx = lp[0] - bw; ly = lp[1]; ctx.textAlign = 'left'; }
+      else { lx = lp[0] - bw / 2; ly = lp[1] - bh / 2; ctx.textAlign = 'left'; }
+      roundRect(ctx, lx, ly, bw, bh, 4);
+      ctx.fillStyle = isCurrent ? 'rgba(84,30,22,0.94)' : 'rgba(30,21,14,0.9)'; ctx.fill();
+      ctx.strokeStyle = isCurrent ? '#e2b566' : '#a07a44'; ctx.lineWidth = 1.2; ctx.stroke();
+      ctx.fillStyle = isCurrent ? '#fbe9c8' : '#ecd9b4';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(label, lx + bw / 2, ly + bh / 2 + 0.6);
+
+      // 호버 시 도시 요약
+      if (hovered) {
+        const d = c.def;
+        const sp = (d.specialty || []).map(id => (window.MSR_DATA.goods.find(g => g.id === id) || {}).name || id);
+        const text = `${d.tag} · 특산 ${sp.join('·')}`;
+        ctx.font = `600 11px ${FONT}`;
+        const w2 = ctx.measureText(text).width + 16;
+        const bx = Math.max(-w2 / 2, -c.px + 6) - 0; // 클램프는 화면 밖이라 생략
+        const by = -R - 30;
+        roundRect(ctx, bx, by, w2, 20, 4);
+        ctx.fillStyle = 'rgba(246,236,214,0.97)'; ctx.fill();
+        ctx.strokeStyle = '#6e4e2a'; ctx.lineWidth = 1.1; ctx.stroke();
+        ctx.fillStyle = '#33241a'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(text, bx + w2 / 2, by + 10.5);
+      }
+      ctx.restore();
+    }
+
+    drawPackLabel(ctx, g) {
+      const hovered = (this.hover && this.hover.kind === 'pack' && this.hover.index === g.idx) || this.player.pendingPack === g.idx;
+      const label = g.name;
+      const lvText = `Lv.${g.lv}`;
+      const side = g.def.labelSide || 'top';
+      ctx.save();
+      ctx.font = `700 11.5px ${FONT}`;
+      const tw = ctx.measureText(label).width;
+      ctx.font = `700 10px ${FONT}`;
+      const lw = ctx.measureText(lvText).width;
+      const bw = 14 + tw + 7 + lw + 7;
+      const bh = 18;
+      let x0, y0;
+      if (side === 'left') {
+        x0 = g.x - bw - 26;
+        y0 = g.y - 24 + Math.sin(this.time * 2 + g.idx) * 1.4;
+      } else if (side === 'right') {
+        x0 = g.x + 26;
+        y0 = g.y - 34 + Math.sin(this.time * 2 + g.idx) * 1.4;
+      } else if (side === 'bottom') {
+        x0 = g.x - bw / 2;
+        y0 = g.y + 12 + Math.sin(this.time * 2 + g.idx) * 1.4;
+      } else {
+        x0 = g.x - bw / 2;
+        y0 = g.y - 56 + Math.sin(this.time * 2 + g.idx) * 1.4;
+      }
+
+      roundRect(ctx, x0, y0, bw, bh, 5);
+      ctx.fillStyle = hovered ? 'rgba(92,30,22,0.95)' : 'rgba(34,21,15,0.9)'; ctx.fill();
+      ctx.lineWidth = 1.4; ctx.strokeStyle = hovered ? '#f4705c' : '#b8523f'; ctx.stroke();
+      // 꼬리 (무리 쪽을 가리킴)
+      ctx.beginPath();
+      if (side === 'left') {
+        ctx.moveTo(x0 + bw - 0.5, y0 + bh / 2 - 5); ctx.lineTo(x0 + bw + 7, y0 + bh / 2); ctx.lineTo(x0 + bw - 0.5, y0 + bh / 2 + 5);
+      } else if (side === 'right') {
+        ctx.moveTo(x0 + 0.5, y0 + bh / 2 - 5); ctx.lineTo(x0 - 7, y0 + bh / 2); ctx.lineTo(x0 + 0.5, y0 + bh / 2 + 5);
+      } else if (side === 'bottom') {
+        ctx.moveTo(g.x - 5, y0 + 0.5); ctx.lineTo(g.x, y0 - 6); ctx.lineTo(g.x + 5, y0 + 0.5);
+      } else {
+        ctx.moveTo(g.x - 5, y0 + bh - 0.5); ctx.lineTo(g.x, y0 + bh + 6); ctx.lineTo(g.x + 5, y0 + bh - 0.5);
+      }
+      ctx.closePath();
+      ctx.fillStyle = hovered ? 'rgba(92,30,22,0.95)' : 'rgba(34,21,15,0.9)'; ctx.fill();
+      ctx.strokeStyle = hovered ? '#f4705c' : '#b8523f'; ctx.lineWidth = 1.1; ctx.stroke();
+      // 붉은 점
+      ctx.fillStyle = '#e05446'; ctx.beginPath(); ctx.arc(x0 + 8, y0 + bh / 2, 2.8, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#f7e6cf'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.font = `700 11.5px ${FONT}`;
+      ctx.fillText(label, x0 + 14, y0 + bh / 2 + 0.5);
+      ctx.fillStyle = '#f0b28e'; ctx.font = `700 10px ${FONT}`;
+      ctx.fillText(lvText, x0 + 14 + tw + 6, y0 + bh / 2 + 0.5);
+
+      if (hovered) {
+        const sub = `${g.foe} · ${(g.def.enemies || []).length}기 · 보상 ${Math.round(g.def.reward).toLocaleString('ko-KR')}냥`;
+        ctx.font = `600 10.5px ${FONT}`;
+        const sw = ctx.measureText(sub).width + 14;
+        const sx = Math.max(8, Math.min(WORLD_W - sw - 8, g.x - sw / 2));
+        roundRect(ctx, sx, y0 - 22, sw, 18, 4);
+        ctx.fillStyle = 'rgba(246,236,214,0.97)'; ctx.fill();
+        ctx.strokeStyle = '#6e4e2a'; ctx.lineWidth = 1; ctx.stroke();
+        ctx.fillStyle = '#3a2a1a'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(sub, sx + sw / 2, y0 - 12.6);
+      }
+      ctx.restore();
+    }
+
+    drawPath(ctx) {
+      const P = this.player;
+      if (!P.path.length || !P.target) return;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(104,238,132,0.95)';
+      ctx.lineWidth = 2.3;
+      ctx.setLineDash([8, 7]);
+      ctx.lineDashOffset = -this.time * 28;
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.beginPath(); ctx.moveTo(P.x, P.y - 1);
+      for (const wp of P.path) ctx.lineTo(wp.x, wp.y - 1);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      // 목적지 점
+      const tgt = P.target;
+      const pulse = 1 + Math.sin(this.time * 4) * 0.18;
+      ctx.strokeStyle = 'rgba(104,238,132,0.95)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.ellipse(tgt.x, tgt.y, 9 * pulse, 5 * pulse, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = 'rgba(104,238,132,0.35)';
+      ctx.beginPath(); ctx.ellipse(tgt.x, tgt.y, 5 * pulse, 2.8 * pulse, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+
+    drawPlayer(ctx) {
+      const P = this.player;
+      ctx.save();
+      ctx.translate(P.x, P.y);
+      // 발밑 초록 링
+      ctx.strokeStyle = 'rgba(104,238,132,0.95)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.ellipse(0, 1.5, 15, 6.8, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = 'rgba(104,238,132,0.3)'; ctx.lineWidth = 4.6;
+      ctx.beginPath(); ctx.ellipse(0, 1.5, 15, 6.8, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = 'rgba(18,12,7,0.42)';
+      ctx.beginPath(); ctx.ellipse(0, 1.2, 12, 4.8, 0, 0, Math.PI * 2); ctx.fill();
+      const bob = P.moving ? Math.abs(Math.sin(P.phase)) * 1.8 : Math.sin(P.phase * 0.8) * 0.5;
+      ctx.translate(0, -bob);
+      ctx.scale(P.dir, 1);
+      if (window.MSR_Sprite) {
+        ctx.save();
+        ctx.scale(0.92, 0.92);
+        window.MSR_Sprite.merchant(ctx, { phase: P.phase, moving: P.moving, time: this.time });
+        ctx.restore();
+      }
+      ctx.restore();
+
     }
 
     renderMinimap() {
@@ -404,31 +846,53 @@
       const mw = this.mini.width / dpr, mh = this.mini.height / dpr;
       if (mw <= 0 || mh <= 0) return;
       m.clearRect(0, 0, mw, mh);
-      const side = WORLD_H;
-      const sx0 = (WORLD_W - side) / 2;
+      // 16:9 월드 전체를 미니맵에 맞춘다 (cover)
+      const sc = Math.max(mw / WORLD_W, mh / WORLD_H);
+      const ox = (mw - WORLD_W * sc) / 2, oy = (mh - WORLD_H * sc) / 2;
+      const map = (x, y) => ({ x: ox + x * sc, y: oy + y * sc });
+
       if (this.bgLoaded) {
-        m.drawImage(this.bg, sx0, 0, side, side, 0, 0, mw, mh);
-        m.fillStyle = 'rgba(18,12,8,0.32)'; m.fillRect(0, 0, mw, mh);
-      } else { m.fillStyle = '#2c2a1a'; m.fillRect(0, 0, mw, mh); }
-      const toMini = (x, y) => ({ x: ((x - sx0) / side) * mw, y: (y / side) * mh });
+        m.drawImage(this.bg, 0, 0, WORLD_W, WORLD_H, ox, oy, WORLD_W * sc, WORLD_H * sc);
+        m.fillStyle = 'rgba(16,11,7,0.22)'; m.fillRect(0, 0, mw, mh);
+      } else { m.fillStyle = '#2c2517'; m.fillRect(0, 0, mw, mh); }
 
-      // 성문(노랑)
-      const gp = toMini(this.gate.x, this.gate.y);
-      m.fillStyle = '#f4cf55'; m.strokeStyle = 'rgba(30,20,8,0.8)'; m.lineWidth = 1;
-      m.beginPath(); m.arc(gp.x, gp.y, Math.max(2.4, mw * 0.026), 0, Math.PI * 2); m.fill(); m.stroke();
-
-      // 몬스터 무리(빨강)
-      for (const g of this.groups) {
-        const p = toMini(g.x, g.y);
-        if (p.x < -4 || p.x > mw + 4) continue;
-        m.fillStyle = '#e05446'; m.strokeStyle = 'rgba(40,10,6,0.8)'; m.lineWidth = 1;
-        m.beginPath(); m.arc(p.x, p.y, Math.max(2.8, mw * 0.032), 0, Math.PI * 2); m.fill(); m.stroke();
+      // 도로
+      m.strokeStyle = 'rgba(230,207,154,0.55)'; m.lineWidth = 1;
+      for (const r of this.routes) {
+        m.beginPath();
+        const p0 = map(r.pts[0].x, r.pts[0].y); m.moveTo(p0.x, p0.y);
+        for (let i = 1; i < r.pts.length; i++) { const p = map(r.pts[i].x, r.pts[i].y); m.lineTo(p.x, p.y); }
+        if (r.type === 'sea') m.setLineDash([2, 2]); else m.setLineDash([]);
+        m.stroke();
       }
-      // 플레이어(초록)
-      const pp = toMini(this.player.x, this.player.y);
+      m.setLineDash([]);
+
+      // 도시 (노랑 / 현재 도시는 주황)
+      const curCityId = (this.cb.getCityId && this.cb.getCityId()) || '';
+      for (const c of this.cities) {
+        const p = map(c.px, c.py);
+        m.fillStyle = c.id === curCityId ? '#f08a4b' : '#f4cf55';
+        m.strokeStyle = 'rgba(30,20,8,0.85)'; m.lineWidth = 1;
+        m.beginPath(); m.arc(p.x, p.y, Math.max(2.4, mw * 0.022), 0, Math.PI * 2); m.fill(); m.stroke();
+      }
+      // 몬스터 무리 (빨강)
+      for (const g of this.packs) {
+        if (g.downUntil > this.time) continue;
+        const p = map(g.x, g.y);
+        m.fillStyle = '#e05446'; m.strokeStyle = 'rgba(40,10,6,0.8)'; m.lineWidth = 1;
+        m.beginPath(); m.arc(p.x, p.y, Math.max(2.2, mw * 0.02), 0, Math.PI * 2); m.fill(); m.stroke();
+      }
+      // 현재 시야 사각형
+      const halfW = this.view.w / (2 * this.zoom), halfH = this.view.h / (2 * this.zoom);
+      const tl = map(this.cam.x - halfW, this.cam.y - halfH);
+      m.strokeStyle = 'rgba(246,236,214,0.7)'; m.lineWidth = 1;
+      m.strokeRect(Math.max(0, tl.x), Math.max(0, tl.y), Math.min(mw, halfW * 2 * sc), Math.min(mh, halfH * 2 * sc));
+
+      // 내 상단 (초록)
+      const pp = map(this.player.x, this.player.y);
       const px = Math.max(3, Math.min(mw - 3, pp.x)), py = Math.max(3, Math.min(mh - 3, pp.y));
       m.fillStyle = '#74ff8c'; m.strokeStyle = '#0f2a15'; m.lineWidth = 1.4;
-      m.beginPath(); m.arc(px, py, Math.max(3.4, mw * 0.036), 0, Math.PI * 2); m.fill(); m.stroke();
+      m.beginPath(); m.arc(px, py, Math.max(3, mw * 0.03), 0, Math.PI * 2); m.fill(); m.stroke();
     }
   }
 

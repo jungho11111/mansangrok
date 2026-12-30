@@ -1,4 +1,4 @@
-// 『만상록(萬商錄)』 v0.2 초광각 12인 RTS 전투 엔진
+// 『만상록(萬商錄)』 v0.3 초광각 12인 RTS 전투 엔진
 // 상태 머신: idle / move / attack / die · 카메라 추적(초광각) · 기력(MP) 회복 서포터(산수술사) + 치유(산승)
 // 조준형 스킬: 포격(barrage) / 치유(heal) / 기력 회복(mpheal) + 즉발 일제(rally)
 // 렌더링: sprites.js(MSR_Sprite) 절차형 조선 실루엣 · spriteUrl이 있으면 즉시 이미지로 교체
@@ -28,7 +28,7 @@
       this.rings = [];
       this.zones = [];
 
-      this.stageIdx = 0;
+      this.packIdx = 0;
       this.running = false;   // 활성 화면일 때만 update
       this.active = false;    // 전투 화면 표시 여부 (render 제어)
       this.outcome = null;
@@ -79,10 +79,10 @@
       };
     }
 
-    // ── 스테이지 로드 (필드 조우 → 전투)
-    loadStage(stageIdx) {
-      this.stageIdx = Math.max(0, Math.min(window.MSR_DATA.stages.length - 1, stageIdx));
-      const stage = window.MSR_DATA.stages[this.stageIdx];
+    // ── 몬스터 무리 로드 (오픈월드 조우 → 전투)
+    loadPack(packIdx) {
+      this.packIdx = Math.max(0, Math.min(window.MSR_DATA.monsterPacks.length - 1, packIdx));
+      const stage = window.MSR_DATA.monsterPacks[this.packIdx];
       const mult = this.getUpgradeMultipliers();
 
       this.units = [];
@@ -155,7 +155,7 @@
         lungeX: 0,
         lungeY: 0,
         spriteUrl: def.spriteUrl || null,
-        variant: idx % 2,
+        variant: def.variant != null ? def.variant : (idx % 2),
         auraCd: 0.6 + (idx % 3) * 0.5
       };
       if (u.spriteUrl && !this.spriteCache[u.spriteUrl]) {
@@ -689,11 +689,11 @@
       if (aliveEnemies === 0) {
         this.outcome = 'win';
         this.cb.sfx && this.cb.sfx('win');
-        this.cb.onOutcome && this.cb.onOutcome('win', this.stageIdx);
+        this.cb.onOutcome && this.cb.onOutcome('win', this.packIdx);
         this.emitState();
       } else if (aliveAllies === 0) {
         this.outcome = 'lose';
-        this.cb.onOutcome && this.cb.onOutcome('lose', this.stageIdx);
+        this.cb.onOutcome && this.cb.onOutcome('lose', this.packIdx);
         this.emitState();
       }
 
@@ -988,7 +988,7 @@
       const moving = u.state === 'move';
       const bob = moving ? Math.abs(Math.sin(u.animPhase)) * 2.8 : Math.sin(u.animPhase) * 0.6;
       const sway = moving ? Math.sin(u.animPhase) * 0.05 : 0;
-      const big = u.role === 'cart' || u.role === 'cavalry' || u.role === 'bear' || u.role === 'banditboss';
+      const big = u.role === 'cart' || u.role === 'cavalry' || u.role === 'bear' || u.role === 'beast' || u.role === 'tiger' || u.role === 'banditboss' || u.role === 'marauder' || u.role === 'wokou';
 
       ctx.save();
       ctx.translate(u.x + u.lungeX, u.y + u.lungeY);
@@ -1001,8 +1001,8 @@
 
       // 선택/진영 링 + 접촉 그림자
       if (u.hp > 0) {
-        const rx = u.role === 'cart' ? 24 : (big ? 20 : 14);
-        const ry = u.role === 'cart' ? 11 : (big ? 9 : 6.4);
+        const rx = u.role === 'cart' ? 24 : (u.role === 'beast' ? 26 : (big ? 20 : 14));
+        const ry = u.role === 'cart' ? 11 : (u.role === 'beast' ? 12 : (big ? 9 : 6.4));
         ctx.fillStyle = 'rgba(22,16,9,0.42)';
         ctx.beginPath(); ctx.ellipse(0, 1.6, rx * 0.86, ry * 0.9, 0, 0, Math.PI * 2); ctx.fill();
         ctx.strokeStyle = selected ? '#7df2ff' : (u.team === 'ally' ? 'rgba(92,226,120,0.92)' : 'rgba(224,82,68,0.72)');
@@ -1048,10 +1048,10 @@
       if (u.hp > 0) {
         const showHp = u.team === 'ally' || u.hp < u.maxHp || big;
         if (showHp) {
-          const bw = u.role === 'bear' ? 40 : (big ? 34 : 28);
+          const bw = u.role === 'beast' ? 52 : (u.role === 'bear' ? 40 : (u.role === 'tiger' ? 42 : (big ? 34 : 28)));
           const bh = 3.6;
           const bx = -bw / 2;
-          const by = u.role === 'cavalry' ? -64 : (u.role === 'cart' ? -40 : (u.role === 'bear' ? -56 : (u.role === 'banditboss' ? -54 : (u.role === 'cannon' ? -40 : -51))));
+          const by = u.role === 'cavalry' ? -64 : (u.role === 'cart' ? -40 : (u.role === 'beast' ? -84 : (u.role === 'bear' ? -56 : (u.role === 'tiger' ? -64 : (u.role === 'hound' ? -36 : (u.role === 'banditboss' ? -54 : (u.role === 'cannon' ? -40 : -51)))))));
           ctx.fillStyle = 'rgba(16,12,8,0.86)';
           ctx.fillRect(bx - 1.2, by - 1.2, bw + 2.4, bh + 2.4);
           const ratio = Math.max(0, u.hp / u.maxHp);
@@ -1112,10 +1112,10 @@
 
     emitState() {
       if (!this.cb.onState) return;
-      const stage = window.MSR_DATA.stages[this.stageIdx];
+      const stage = window.MSR_DATA.monsterPacks[this.packIdx];
       this.cb.onState({
-        stageIdx: this.stageIdx,
-        stageTitle: `${stage.title} · ${stage.subtitle}`,
+        packIdx: this.packIdx,
+        packTitle: `${stage.name} · ${stage.foe} Lv.${stage.lv}`,
         allyAlive: this.units.filter(u => u.team === 'ally' && u.hp > 0).length,
         allyTotal: this.units.filter(u => u.team === 'ally').length,
         enemyAlive: this.units.filter(u => u.team === 'enemy' && u.hp > 0).length,

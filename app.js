@@ -1,6 +1,6 @@
-// 『만상록(萬商錄)』 v0.2 앱 컨트롤러 (app.js)
-// 부팅(타이틀→서버→3슬롯) → 걷는 한양 마을 → 사냥터 필드 → 초광각 12인 RTS 전투
-// + 세계 교역 지도 · 상단 교역소(교역품/상재/장비 단련/용병 고용/좌판 데모) · 채집·채광 · 주막(용병단·도감)
+// 『만상록(萬商錄)』 v0.3 앱 컨트롤러 (app.js)
+// 부팅(타이틀→서버→3슬롯) → 걷는 한양 마을 → 거상 오픈월드 지도(8도시 · 배회 몬스터 무리) → 도시 장시(도시별 시세 차익) → 초광각 12인 RTS 전투
+// + 교역 지도(역참) · 상단 교역소(교역품/상재/장비 단련/용병 고용/좌판) · 채집·채광 · 주막(용병단·도감)
 // localStorage는 서버·슬롯별로 분리 저장(ms_v02_<server>_slot<n>) — 3슬롯이 서로 덮어쓰지 않는다.
 
 (function () {
@@ -106,6 +106,59 @@
   }
 
   // ══════════════════════════════════════════════════════════
+  //  교역품 아이콘 (24px 잉크+담채 SVG)
+  // ══════════════════════════════════════════════════════════
+  function goodIconSvg(id) {
+    const K = '#2b1e13';
+    const S = `fill="none" stroke="${K}" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"`;
+    switch (id) {
+      case 'hongsam':
+        return `<svg viewBox="0 0 24 24" ${S}><path d="M12 8c-1.9 0-3.1-1.4-3.1-3.1C8.9 3.3 10.2 2.2 12 2.2s3.1 1.1 3.1 2.7C15.1 6.6 13.9 8 12 8z" fill="#c98a54"/><path d="M10.5 8.2c-.7 2.6-.3 4.6-1.5 6.7-.6 1.1-1.4 2-2.3 2.9M13.5 8.2c.3 2.4 1.1 4 1.2 6.2.1 1.4-.2 2.5-.5 3.4M12 8.3v8.6"/><path d="M12 5.4c1.5-1.9 3.1-2.6 4.9-2.3-.4 1.7-1.6 2.7-3.5 2.9M12 5.4C10.6 3.7 9.1 3.2 7.5 3.5c.3 1.5 1.4 2.3 3 2.5" fill="#4f7d58" stroke-width="1"/></svg>`;
+      case 'sansam':
+        return `<svg viewBox="0 0 24 24" ${S}><path d="M12 9.4c-2 0-3.2-1.3-3.2-2.9C8.8 4.9 10.2 3.8 12 3.8s3.2 1.1 3.2 2.7c0 1.6-1.2 2.9-3.2 2.9z" fill="#ead7b0"/><path d="M10.7 9.6c-.8 2.4-.2 4.2-1.7 6.2-.8 1-1.8 1.8-2.6 2.8M13.3 9.6c.5 2.3 1.4 3.9 1.3 6-.1 1.5-.6 2.4-.9 3.3M12 9.7v8"/><circle cx="12" cy="2.4" r="1.1" fill="#9b3f32"/><path d="M12 6c1.4-1.5 2.8-2 4.6-1.8-.3 1.5-1.4 2.4-3.2 2.5M12 6c-1.3-1.3-2.6-1.7-4.1-1.5.3 1.3 1.3 2 2.8 2.2" fill="#4f7d58" stroke-width="1"/></svg>`;
+      case 'silk':
+        return `<svg viewBox="0 0 24 24" ${S}><rect x="3" y="6" width="18" height="5.4" rx="2.7" fill="#b9567a"/><path d="M7 6v5.4M12 6v5.4M17 6v5.4" stroke-width=".9"/><rect x="5" y="12.6" width="14" height="5.2" rx="2.6" fill="#d8b25a"/><path d="M9 12.6v5.2M14 12.6v5.2" stroke-width=".9"/><path d="M3.4 19.2c3-.9 5.4.8 8.6.1 2.5-.5 5 .4 8.6-.3" stroke="#7a2a3f"/></svg>`;
+      case 'celadon':
+        return `<svg viewBox="0 0 24 24" ${S}><path d="M10 2.8h4l-.5 2.6c2.3 1 3.5 3 3.5 5.8 0 4.5-1.5 7.2-2.6 9H9.6c-1.1-1.8-2.6-4.5-2.6-9 0-2.8 1.2-4.8 3.5-5.8L10 2.8z" fill="#8fb8a4"/><path d="M7.4 12c1.6.9 7.6.9 9.2 0" stroke-width=".9"/><path d="M8.6 16.4c2 .7 4.8.7 6.8 0" stroke-width=".9"/></svg>`;
+      case 'herbs':
+        return `<svg viewBox="0 0 24 24" ${S}><path d="M7 10.6c0-2 2.2-3.4 5-3.4s5 1.4 5 3.4c0 1.2-.7 1.9-.7 2.9 0 2.3 1 4.6.4 6.6-.5 1.4-2.3 1.9-4.7 1.9s-4.2-.5-4.7-1.9c-.6-2 .4-4.3.4-6.6 0-1-.7-1.7-.7-2.9z" fill="#c7a26a"/><path d="M8.4 10.4c2.4 1.2 4.8 1.2 7.2 0" stroke="#7a4b24"/><path d="M12 7.2c-.4-2 .4-3.4 2-4.4M11.8 5.6c-1.4-.6-2.4-.2-3.2.8" stroke="#4f7d58"/></svg>`;
+      case 'jade':
+        return `<svg viewBox="0 0 24 24" ${S}><circle cx="12" cy="9.4" r="6.2" fill="#7fae8c"/><circle cx="12" cy="9.4" r="2.4" fill="#efe1c4"/><path d="M12 15.8v3.4" stroke="#9b3f32"/><path d="M10.6 19.2h2.8l1.4 2.6h-5.6z" fill="#9b3f32"/></svg>`;
+      case 'sword':
+        return `<svg viewBox="0 0 24 24" ${S}><path d="M19.6 3.4l1 1c.6.6.6 1.5 0 2.1L9.8 17.3l-3.1-3.1L17.5 3.4c.6-.6 1.5-.6 2.1 0z" fill="#dfe3e4"/><path d="M5.6 13.2l5.2 5.2"/><path d="M6.6 15.4l-2.4 2.4M4.2 17.8l2.2 2.2" stroke="#8a5a2a"/><path d="M3.2 20.8c.6-1.4 1.4-2.4 2.4-3.2" stroke="#9b3f32" stroke-width="2.2"/></svg>`;
+      case 'spice':
+        return `<svg viewBox="0 0 24 24" ${S}><path d="M5.4 18.6l7-12.4 3 1.8-7 12.4z" fill="#a5622f"/><path d="M10.2 19.4L17 7l2.8 1.6-6.8 12.4z" fill="#c07c3e"/><path d="M13.4 20.2l4.6-8.2 2.4 1.4-4.6 8.2z" fill="#8a4b22"/><path d="M7.8 9.2l2.8 1.8M12.2 9.4l2.6 1.6M15.6 11.6l2.2 1.4" stroke-width=".9"/></svg>`;
+      case 'salt':
+        return `<svg viewBox="0 0 24 24" ${S}><path d="M3.4 19.6c2.2-4.2 5-7.4 8.6-7.4s6.4 3.2 8.6 7.4c-5.2 1.4-12 1.4-17.2 0z" fill="#f1ece0"/><path d="M9 13.4l1.6-2.2 1.4 2.6M13.6 12.8l1.8-2 1.2 2.8" stroke-width=".9"/><path d="M19 5.4v2.2M17.9 6.5h2.2M5.2 8.4v1.6M4.4 9.2h1.6" stroke="#8a7a5a" stroke-width=".9"/></svg>`;
+      case 'iron':
+        return `<svg viewBox="0 0 24 24" ${S}><path d="M3.4 15.6l4-5.2h9.2l4 5.2-1.4 3.6H4.8z" fill="#6f747a"/><path d="M7.4 10.4l-1.4 5.2h12l-1.4-5.2" stroke-width=".9"/><path d="M9 10.4V8.2h6v2.2" fill="#8b9096"/></svg>`;
+      case 'hanji':
+        return `<svg viewBox="0 0 24 24" ${S}><path d="M5 3.6h11l3 3v13.8H5z" fill="#efe3c8"/><path d="M16 3.6v3h3" stroke-width=".9"/><path d="M8 9h8M8 12h8M8 15h5" stroke-width=".9"/><path d="M18.6 14.6l-5.4 5.4-2.4.6.6-2.4 5.4-5.4z" fill="#5a3d24"/></svg>`;
+      case 'tea':
+        return `<svg viewBox="0 0 24 24" ${S}><circle cx="12" cy="14" r="7.2" fill="#8a6a3c"/><circle cx="12" cy="14" r="4.4" fill="#a98550" stroke-width=".9"/><path d="M12 11.8v4.4M9.8 14h4.4" stroke-width=".9"/><path d="M9 5.4c-1 1.2.8 1.8-.2 3M12 4.6c-1 1.2.8 1.8-.2 3M15 5.4c-1 1.2.8 1.8-.2 3" stroke="#6e5a40"/></svg>`;
+      case 'silver':
+        return `<svg viewBox="0 0 24 24" ${S}><path d="M3.4 13.4c2.6-2.6 4.8-3.8 8.6-3.8s6 .6 8.6 3.8c-1.4 2.6-4.4 4.4-8.6 4.4s-7.2-1.8-8.6-4.4z" fill="#cfd3d6"/><path d="M7.4 13.4c1.4-1 2.8-1.4 4.6-1.4s3.2.4 4.6 1.4" stroke-width=".9"/><path d="M8 6.2c2.6-1 5.4-1 8 0" stroke="#8a949a" stroke-width=".9"/></svg>`;
+      case 'linen':
+        return `<svg viewBox="0 0 24 24" ${S}><path d="M4 8.4c2.6-1.6 13.4-1.6 16 0v10.2c-2.6 1.6-13.4 1.6-16 0z" fill="#e6dcc2"/><path d="M4 8.4l2.4 2.2h11.2L20 8.4M6.4 10.6v8.6M17.6 10.6v8.6" stroke-width=".9"/><circle cx="12" cy="4.6" r="2.2" fill="#f4efe2"/><path d="M9.8 4.6c1.4-1 3-1 4.4 0" stroke-width=".9"/></svg>`;
+      case 'porcelain':
+        return `<svg viewBox="0 0 24 24" ${S}><path d="M9.6 3h4.8l-.8 2.4c2.2 1 3.4 3 3.4 5.9 0 4.4-1.4 7-2.4 9.2H9.4c-1-2.2-2.4-4.8-2.4-9.2 0-2.9 1.2-4.9 3.4-5.9L9.6 3z" fill="#f4efe4"/><path d="M8.2 9.8c2.2 1 5.4 1 7.6 0" stroke="#3a5f8a" stroke-width="1.1"/><path d="M8.6 12c2 1 4.8 1 6.8 0" stroke="#3a5f8a" stroke-width=".8"/></svg>`;
+      case 'pearl':
+        return `<svg viewBox="0 0 24 24" ${S}><path d="M3.6 13.6c2.6-4.2 5.4-6 8.4-6s5.8 1.8 8.4 6c-1.6 3.6-4.6 5.8-8.4 5.8s-6.8-2.2-8.4-5.8z" fill="#9a8f82"/><path d="M5.4 13.2c2.2-2.6 4.4-3.8 6.6-3.8s4.4 1.2 6.6 3.8" stroke-width=".9"/><circle cx="12" cy="11.4" r="3.1" fill="#f6f1e6"/><circle cx="11.2" cy="10.5" r=".9" fill="#fff"/></svg>`;
+      case '_junk':
+        return `<svg viewBox="0 0 24 24" ${S}><path d="M4 8l8-4 8 4v8l-8 4-8-4z" fill="#c2a878"/><path d="M4 8l8 4 8-4M12 12v8" stroke-width=".9"/></svg>`;
+      case '_forge':
+        return `<svg viewBox="0 0 24 24" ${S}><path d="M4 19h13"/><path d="M6 19v-4h9v4" fill="#7a6244"/><path d="M13 12l4-7 2.4 1.2-3.4 7z" fill="#9aa0a6"/><path d="M17 5l1-2" stroke="#e8a14a" stroke-width="1.8"/></svg>`;
+      case '_hire':
+        return `<svg viewBox="0 0 24 24" ${S}><circle cx="12" cy="8" r="3.6" fill="#e9d3ae"/><path d="M5 21c.8-4.6 3.4-7 7-7s6.2 2.4 7 7" fill="#3a6289"/><path d="M4.4 9.4c1-3.2 3.4-5 7.6-5s6.6 1.8 7.6 5" stroke="#c5a66e"/></svg>`;
+      case '_stall':
+        return `<svg viewBox="0 0 24 24" ${S}><path d="M4 9h16l-2 10H6z" fill="#c9a25c"/><path d="M8 9l2-5M16 9l-2-5"/><path d="M9 13h6" /></svg>`;
+      default:
+        return `<svg viewBox="0 0 24 24" ${S}><rect x="4" y="5" width="16" height="14" rx="2" fill="#d8c7a5"/></svg>`;
+    }
+  }
+
+
+  // ══════════════════════════════════════════════════════════
   //  UTIL
   // ══════════════════════════════════════════════════════════
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -114,6 +167,39 @@
   const todayKST = () => new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
   const CREDIT_NAMES = ['행상', '보부상', '객주', '거상', '도상', '포상', '상왕', '거부', '천하객주', '만상지왕'];
   function creditName(lv) { return CREDIT_NAMES[Math.max(0, Math.min(9, lv - 1))]; }
+
+  // ── 도시별 시세: 특산(매입 저렴 −24%) · 수요(매도 고가 +34%) · 일반
+  function cityMul(cityId, goodId) {
+    const c = D.cities.find(x => x.id === cityId) || D.cities[0];
+    if (c && c.specialty && c.specialty.includes(goodId)) return D.cityMarket.specialtyMul;
+    if (c && c.demand && c.demand.includes(goodId)) return D.cityMarket.demandMul;
+    const s = cityId + ':' + goodId;
+    let h = 0;
+    for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 997;
+    return 1 + (h / 996 - 0.5) * 2 * D.cityMarket.neutralSpread;
+  }
+  function cityPrice(cityId, goodId) {
+    const g = D.goods.find(x => x.id === goodId);
+    if (!g) return 0;
+    const base = (App.prices && App.prices[goodId]) || g.base;
+    return Math.max(10, Math.round(base * cityMul(cityId, goodId) / 10) * 10);
+  }
+  function cityTag(cityId, goodId) {
+    const c = D.cities.find(x => x.id === cityId);
+    if (c && c.specialty.includes(goodId)) return 'specialty';
+    if (c && c.demand.includes(goodId)) return 'demand';
+    return 'neutral';
+  }
+  function bestSellCity(goodId, fromCityId) {
+    let best = null;
+    D.cities.forEach(c => {
+      if (c.id === fromCityId) return;
+      const p = cityPrice(c.id, goodId);
+      if (!best || p > best.price) best = { city: c, price: p };
+    });
+    return best;
+  }
+  function goodName(id) { const g = D.goods.find(x => x.id === id); return g ? g.name : id; }
   function xpNeed(level) { return 100 + (level - 1) * 70; }
 
   // ══════════════════════════════════════════════════════════
@@ -137,7 +223,7 @@
       junk: {}, materials: {},
       gather: { date: todayKST(), used: 0, active: null },
       listings: [],
-      stageIdx: 0,
+      packIdx: 0,
       stats: { wins: 0, battles: 0, earned: 0 }
     };
   }
@@ -158,6 +244,9 @@
     confirmDelete: -1,
     creatingSlot: -1, creatingNation: 'joseon',
     selectedCityId: 'hanyang',
+    marketCityId: 'hanyang',
+    viewCityId: 'hanyang',
+    lastOutcome: null,
     goodsScroll: 0
   };
 
@@ -197,8 +286,10 @@
     sfx: playSfx
   });
   const field = new window.MSR_FieldEngine($('fieldCanvas'), $('fieldMinimap'), {
-    onEncounter: (stageIdx) => { fadeThrough(() => startBattle(stageIdx)); },
-    onTown: () => { fadeThrough(() => { goScreen('town'); town.enterFromGate(); toast('한양 마을로 돌아왔습니다'); }); },
+    onEncounter: (packIdx) => { fadeThrough(() => startBattle(packIdx)); },
+    onCityArrive: (cityId) => { fadeThrough(() => handleCityArrive(cityId), 170); },
+    onZone: (zone) => { const z = $('fieldZoneName'); if (z) z.textContent = zone; },
+    getCityId: () => (App.ch ? App.ch.cityId : 'hanyang'),
     sfx: playSfx
   });
   const engine = new window.MSR_BattleEngine($('battleCanvas'), $('minimapCanvas'), {
@@ -206,7 +297,7 @@
     toast,
     getUpgrades: () => (App.ch ? App.ch.upgrades : {}),
     getLevel: () => (App.ch ? App.ch.level : 1),
-    onOutcome: (res, stIdx) => handleBattleOutcome(res, stIdx),
+    onOutcome: (res, packIdx) => handleBattleOutcome(res, packIdx),
     onState: (snap) => updateBattleHud(snap)
   });
 
@@ -271,7 +362,7 @@
             </div>
             <div class="slot-name">${esc(c.nick)}</div>
             <div class="slot-meta">Lv.${c.level || 1} · 신용 ${cl}급 ${creditName(cl)} · ${fmt(c.gold || 0)}냥</div>
-            <div class="slot-sub">${esc(nat.hub)} 상단 · v0.2는 모든 국적이 한양 거점에서 시작</div>
+            <div class="slot-sub">${esc(nat.hub)} 상단 · 모든 국적이 한양에서 시작</div>
             <div class="slot-actions">
               <button type="button" class="btn-jade" data-act="enter" data-slot="${i}">이 캐릭터로 입장</button>
               <button type="button" class="btn-ghost ${confirming ? 'is-confirm' : ''}" data-act="delete" data-slot="${i}">${confirming ? '정말 삭제?' : '삭제'}</button>
@@ -407,11 +498,16 @@
     App.exTab = 'goods'; App.qty = 1; App.range = '1h';
     App.exSel = { good: 'hongsam', junk: null, upgrade: D.upgrades[0].id, hire: D.mercenaries[0].id };
     App.sheet = { kind: null, innTab: 'squad', innNation: 'joseon', gJob: 'herb', gZone: 'z1' };
-    App.selectedCityId = App.ch.cityId || 'hanyang';
+    if (!App.ch.cityId) App.ch.cityId = 'hanyang';
+    if (App.ch.packIdx == null) App.ch.packIdx = 0;
+    App.selectedCityId = App.ch.cityId;
+    App.marketCityId = App.ch.cityId;
+    App.viewCityId = App.ch.cityId;
+    App.lastOutcome = null;
     normalizeGather();
     initMarket();
     $('battleBanner').classList.remove('is-open');
-    engine.loadStage(App.ch.stageIdx || 0);
+    engine.loadPack(App.ch.packIdx || 0);
     engine.running = false;
     engine.speed = 1; engine.auto = true; engine.orderMode = 'attack';
     updateHud();
@@ -433,11 +529,19 @@
   function updateCenterTitle() {
     const el = $('hudCenterTitle');
     if (App.screen === 'battle') {
-      const st = D.stages[engine.stageIdx] || D.stages[0];
-      el.textContent = `${st.title} · ${st.subtitle}`;
+      const st = D.monsterPacks[engine.packIdx] || D.monsterPacks[0];
+      el.textContent = `${st.name} · Lv.${st.lv}`;
       return;
     }
-    const map = { town: '한양 · 장시 거리', field: '한양 외곽 · 사냥터', map: '세계 교역 지도', exchange: '상단 교역소' };
+    const cid = App.screen === 'city' ? App.viewCityId : (App.screen === 'exchange' ? App.marketCityId : (App.ch && App.ch.cityId));
+    const city = D.cities.find(c => c.id === cid) || D.cities[0];
+    const map = {
+      town: '한양 마을',
+      field: '거상 오픈월드',
+      city: `${city.region} · ${city.name}`,
+      map: '교역 지도',
+      exchange: App.exTab === 'goods' ? `${city.name} 장시` : '상단 교역소'
+    };
     el.textContent = map[App.screen] || '만상록';
   }
 
@@ -451,13 +555,14 @@
     if (name === 'battle') { engine.resize(); engine.snapCamera(); }
     if (name === 'map') renderMap();
     if (name === 'exchange') renderExchange();
+    if (name === 'city') renderCity();
     updateHud();
     if (name === 'town') $('townPlaceName').textContent = '한양 · 장시 거리';
-    if (name === 'field') $('townPlaceName') && ($('townPlaceName').textContent = '한양 · 장시 거리');
+    if (name === 'field') { const z = $('fieldZoneName'); if (z) z.textContent = field.zoneLabel(); }
   }
 
   // ══════════════════════════════════════════════════════════
-  //  TOWN HOTSPOTS / QUICK DOCK
+  //  TOWN HOTSPOTS · OPEN WORLD · CITY HUB
   // ══════════════════════════════════════════════════════════
   function buildQuickDock() {
     const dock = $('townQuickDock');
@@ -467,33 +572,26 @@
       </button>`).join('');
   }
 
-  function buildFieldLegend() {
-    const el = $('fieldLegend');
-    if (!el) return;
-    el.innerHTML = D.fieldGroups.map((g, i) => {
-      const st = D.stages[g.stageIdx];
-      return `<button type="button" class="field-chip" data-group="${i}"><span class="chip-dot"></span>${esc(g.name)} · ${st.enemies.length}기</button>`;
-    }).join('') + `<button type="button" class="field-chip" data-field-town="1"><span class="chip-dot is-town"></span>한양 성문</button>`;
-  }
-
-  function leaveFieldToTown() {
-    if (field.locked) return;
-    field.locked = true;
-    fadeThrough(() => { goScreen('town'); town.enterFromGate(); toast('한양 마을로 돌아왔습니다'); }, 140);
+  function leaveToWorld() {
+    playSfx('horn');
+    if (App.ch && App.ch.cityId !== 'hanyang') { App.ch.cityId = 'hanyang'; saveCh(); }
+    fadeThrough(() => {
+      field.enterFromTown();
+      goScreen('field');
+      const z = $('fieldZoneName'); if (z) z.textContent = field.zoneLabel();
+      toast('성문 밖 거상 오픈월드로 나섰습니다');
+    }, 150);
   }
 
   function handleTownSpot(id) {
     if (!App.ch) return;
     if (id === 'inn') { openSheet('inn'); return; }
     if (id === 'gather') { openSheet('gather'); return; }
-    if (id === 'market') { openExchange('goods'); return; }
-    if (id === 'forge') { openExchange('upgrades'); return; }
-    if (id === 'stall') { openExchange('stall'); return; }
+    if (id === 'market') { openExchange('goods', 'hanyang'); return; }
+    if (id === 'forge') { openExchange('upgrades', 'hanyang'); return; }
+    if (id === 'stall') { openExchange('stall', 'hanyang'); return; }
     if (id === 'post') { playSfx('click'); fadeThrough(() => goScreen('map'), 140); return; }
-    if (id === 'gate') {
-      playSfx('horn');
-      fadeThrough(() => { field.respawn(); goScreen('field'); toast('한양 외곽 사냥터에 들어섰습니다'); }, 160);
-    }
+    if (id === 'gate') { leaveToWorld(); }
   }
 
   function onQuickSpot(id) {
@@ -502,11 +600,71 @@
     if (!sp) return;
     playSfx('click');
     town.teleportToSpot(id);
-    if (sp.exit) {
-      fadeThrough(() => { field.respawn(); goScreen('field'); toast('한양 외곽 사냥터에 들어섰습니다'); }, 140);
-    } else {
-      handleTownSpot(id);
+    if (sp.exit) { leaveToWorld(); }
+    else { handleTownSpot(id); }
+  }
+
+  // 도시 도착: 한양은 걷는 2D 마을, 나머지 도시는 도시 장시 화면
+  function handleCityArrive(cityId) {
+    if (!App.ch) return;
+    App.ch.cityId = cityId; saveCh();
+    const city = D.cities.find(c => c.id === cityId) || D.cities[0];
+    if (cityId === 'hanyang') {
+      goScreen('town'); town.enterFromGate();
+      toast('한양 장시 거리에 들어섰습니다');
+      return;
     }
+    App.viewCityId = cityId;
+    goScreen('city');
+    toast(`${city.name} 장시에 들어섰습니다`);
+  }
+
+  function renderCity() {
+    const ch = App.ch; if (!ch) return;
+    const city = D.cities.find(c => c.id === App.viewCityId) || D.cities[0];
+    $('cityTitle').textContent = `${city.region} · ${city.name}`;
+    $('cityGold').textContent = `${fmt(ch.gold)}냥`;
+    const sp = city.specialty.map(id => ({ id, name: goodName(id), price: cityPrice(city.id, id) }));
+    const dq = city.demand.map(id => ({ id, name: goodName(id), price: cityPrice(city.id, id) }));
+    const arb = sp.map(s => {
+      const best = bestSellCity(s.id, city.id);
+      const gain = best ? Math.round((best.price / s.price - 1) * 100) : 0;
+      return { name: s.name, buy: s.price, sellCity: best ? best.city.name : '-', sell: best ? best.price : 0, gain };
+    }).sort((a, b) => b.gain - a.gain).slice(0, 4);
+
+    $('cityBody').innerHTML = `
+      <div class="city-card">
+        <div class="city-card-head">
+          <span class="city-seal">${esc(city.seal)}</span>
+          <div>
+            <h2>${esc(city.name)}</h2>
+            <div class="city-tag">${esc(city.region)} · ${esc(city.tag)}</div>
+          </div>
+        </div>
+        <p class="city-desc">${esc(city.desc)}</p>
+        <div class="city-actions">
+          <button type="button" class="btn-jade" id="btnCityMarket">${esc(city.name)} 장시 열기</button>
+          ${city.id === 'hanyang' ? '<button type="button" id="btnCityTown">한양 마을 들어가기</button>' : ''}
+          <button type="button" id="btnCityMap">월드맵으로</button>
+        </div>
+      </div>
+      <div class="city-card">
+        <h4>특산품 <span>매입 저렴 −24%</span></h4>
+        <div class="city-goods">
+          ${sp.map(s => `<button type="button" class="city-good" data-city-good="${s.id}"><span class="good-ic">${goodIconSvg(s.id)}</span><span class="cg-name">${esc(s.name)}</span><span class="cg-price">${fmt(s.price)}냥</span></button>`).join('')}
+        </div>
+        <h4>수요품 <span>매도 고가 +34%</span></h4>
+        <div class="city-goods">
+          ${dq.map(s => `<button type="button" class="city-good is-demand" data-city-good="${s.id}"><span class="good-ic">${goodIconSvg(s.id)}</span><span class="cg-name">${esc(s.name)}</span><span class="cg-price">${fmt(s.price)}냥</span></button>`).join('')}
+        </div>
+      </div>
+      <div class="city-card">
+        <h4>교역 차익 한눈에</h4>
+        <div class="arb-list">
+          ${arb.map(a => `<div class="arb-row"><span class="arb-good">${esc(a.name)}</span><span class="arb-route">${fmt(a.buy)}냥 매입 → ${esc(a.sellCity)} ${fmt(a.sell)}냥</span><span class="arb-gain ${a.gain > 0 ? 'is-up' : ''}">${a.gain > 0 ? '+' : ''}${a.gain}%</span></div>`).join('')}
+        </div>
+        <div class="city-note">특산품을 싸게 사서 수요 도시로 실어 가면 차익이 납니다. 도시 사이는 <b>월드맵</b>에서 도로를 따라 걸어 옮겨 다닙니다.</div>
+      </div>`;
   }
 
   // ══════════════════════════════════════════════════════════
@@ -589,7 +747,7 @@
           <span class="roster-tag">${esc(m.tag)}</span>
           ${m.promote ? `<span class="badge-promote">★ 전직 가능 → ${esc(m.general)}</span>` : '<span class="badge-plain">일반 용병 (전직 불가)</span>'}
         </div>`).join('') + '</div>';
-      html += `<p class="sheet-lead">도감은 v0.2 프로토타입에서 열람까지 제공됩니다. 고용·전직·합체는 상단 교역소의 <b>용병 고용</b> 탭과 Phase 2 서버에서 이어집니다.</p>`;
+      html += `<p class="sheet-lead">용병 도감은 4개국 48종과 장수 12명을 모두 볼 수 있습니다. 고용은 상단 교역소의 <b>용병 고용</b> 탭에서 합니다.</p>`;
     }
     return html;
   }
@@ -783,9 +941,10 @@
     const lv = creditLevel();
     const need = xpNeed(ch.level);
     const pct = Math.min(100, (ch.xp / need) * 100);
+    const city = D.cities.find(c => c.id === ch.cityId) || D.cities[0];
     return `
       <div class="menu-card">
-        <h4>${esc(ch.nick)} <span style="font-size:12px;font-family:var(--font-ui);color:#4e4033">· ${esc(nat.seal)} ${esc(nat.name)} 상단 · 한양 거점</span></h4>
+        <h4>${esc(ch.nick)} <span style="font-size:12px;font-family:var(--font-ui);color:#4e4033">· ${esc(nat.seal)} ${esc(nat.name)} 상단 · ${esc(city.name)} 주둔</span></h4>
         <div class="menu-row"><span>레벨</span><span>Lv.${ch.level} (경험치 ${fmt(ch.xp)} / ${fmt(need)})</span></div>
         <div class="g-progress"><div style="width:${pct.toFixed(1)}%"></div></div>
         <div class="menu-row"><span>신용등급</span><span>${lv}급 ${creditName(lv)} (신용 경험치 ${fmt(ch.creditXp)})</span></div>
@@ -797,7 +956,7 @@
         <h4>조작 안내</h4>
         <div class="run-note" style="font-size:12px;line-height:1.55;color:#4e4033">
           · 마을: 땅 탭 = 걸어가기 · 건물/명패 탭 = 입장 · 하단 빠른 이동 버튼<br>
-          · 성문 밖: 배회하는 몬스터 무리를 탭하거나 부딪히면 전투<br>
+          · 오픈월드: 빈 땅 탭 = 이동 · 드래그 = 지도 밀기 · 도시 탭 = 입장 · 몬스터 무리 탭/접촉 = 전투<br>
           · 전투: 유닛 탭 선택 · 지형 탭 이동 · 적 탭 집중공격 · 스킬 4종(포격·기력 회복·치유·일제) · AUTO/1×·2×
         </div>
       </div>
@@ -808,10 +967,11 @@
   }
 
   // ══════════════════════════════════════════════════════════
-  //  EXCHANGE (교역품 / 상재 / 장비 단련 / 용병 고용 / 좌판 데모)
+  //  EXCHANGE (교역품 / 상재 / 장비 단련 / 용병 고용 / 좌판) — 좌: 품목 목록 · 우: 차트·매입/매도
   // ══════════════════════════════════════════════════════════
-  function openExchange(tab) {
+  function openExchange(tab, cityId) {
     App.exTab = tab || 'goods';
+    App.marketCityId = cityId || 'hanyang';
     playSfx('click');
     if (App.screen === 'exchange') { renderExchange(); return; }
     fadeThrough(() => { goScreen('exchange'); }, 120);
@@ -819,60 +979,80 @@
 
   function renderExchange() {
     const ch = App.ch; if (!ch) return;
+    const city = D.cities.find(c => c.id === App.marketCityId) || D.cities[0];
+    const cityMode = city.id !== 'hanyang';
+    if (cityMode) App.exTab = 'goods';
     document.querySelectorAll('.ex-tab').forEach(b => b.classList.toggle('is-active', b.dataset.extab === App.exTab));
-    const placeNames = { goods: '상단 교역소 · 시세판', junk: '상단 교역소 · 상재', upgrades: '대장간 · 장비 단련', hires: '주막 · 용병 고용', stall: '좌판 · 거래소 데모' };
-    $('exPlace').textContent = placeNames[App.exTab] || '상단 교역소';
-    const head = $('exListHead'), grid = $('goodsGrid'), center = $('exPanelCenter'), right = $('exPanelRight');
+    $('exchangeTopbar').classList.toggle('is-city-market', cityMode);
+    $('btnExchangeBack').textContent = cityMode ? `← ${city.name} 거리` : '← 마을';
+    const placeNames = { goods: '상단 교역소 · 시세판', junk: '상단 교역소 · 상재', upgrades: '대장간 · 장비 단련', hires: '주막 · 용병 고용', stall: '좌판 · 거래소' };
+    $('exPlace').textContent = cityMode ? `${city.name} 장시` : (placeNames[App.exTab] || '한양 장시');
+    const head = $('exListHead'), grid = $('goodsGrid'), detail = $('exPanelDetail');
     const prevScroll = grid.scrollTop;
 
     if (App.exTab === 'goods') {
-      head.innerHTML = `<span>교역품 16종</span><span class="sub">보유 냥 ${fmt(ch.gold)}냥</span>`;
+      head.innerHTML = `<span>${esc(city.name)} 시세 16종</span><span class="sub">보유 냥 ${fmt(ch.gold)}냥</span>`;
       grid.innerHTML = D.goods.map(g => {
-        const cur = App.prices[g.id];
+        const cur = cityPrice(city.id, g.id);
         const pct = (((cur - g.base) / g.base) * 100).toFixed(1);
         const up = cur >= g.base;
         const qty = ch.inventory[g.id] || 0;
+        const tag = cityTag(city.id, g.id);
         return `
           <button type="button" class="good-card ${g.id === App.exSel.good ? 'is-selected' : ''}" data-act="sel-good" data-gid="${g.id}">
-            <div class="good-top"><span class="good-name">${esc(g.name)}</span>${qty > 0 ? `<span class="good-qty">×${qty}</span>` : ''}</div>
-            <div class="good-price-row"><span>${fmt(cur)}</span><span class="${up ? 'delta-up' : 'delta-down'}">${up ? '▲' : '▼'}${Math.abs(pct)}%</span></div>
+            <span class="good-ic">${goodIconSvg(g.id)}</span>
+            <span class="good-main">
+              <span class="good-top"><span class="good-name">${esc(g.name)}</span>${qty > 0 ? `<span class="good-qty">×${qty}</span>` : ''}</span>
+              <span class="good-price-row"><span>${fmt(cur)}</span><span class="${up ? 'delta-up' : 'delta-down'}">${up ? '▲' : '▼'}${Math.abs(pct)}%</span></span>
+            </span>
+            ${tag !== 'neutral' ? `<span class="good-tag is-${tag}">${tag === 'specialty' ? '특산' : '수요'}</span>` : ''}
           </button>`;
       }).join('');
+
       const g = D.goods.find(x => x.id === App.exSel.good) || D.goods[0];
-      const cur = App.prices[g.id];
+      const cur = cityPrice(city.id, g.id);
       const diffPct = (((cur - g.base) / g.base) * 100).toFixed(1);
       const isUp = cur >= g.base;
       const owned = ch.inventory[g.id] || 0;
       const avg = ch.avgCost[g.id] || 0;
-      center.innerHTML = `
-        <div class="chart-head"><h3>시세 동향 · ${esc(g.name)}</h3><span class="live-badge"><span class="live-dot"></span>실시간 시뮬</span></div>
-        <div class="chart-paper"><svg id="priceChart" viewBox="0 0 320 150"></svg></div>
-        <div class="range-row">
-          ${[['1h', '1시간'], ['24h', '24시간'], ['7d', '7일']].map(([r, label]) => `<button type="button" class="range-btn ${App.range === r ? 'is-active' : ''}" data-act="range" data-range="${r}">${label}</button>`).join('')}
-        </div>`;
-      right.innerHTML = `
-        <div class="detail-paper">
-          <div class="detail-head"><h3>${esc(g.name)}</h3><span class="origin-tag">${esc(g.origin)} · ${esc(g.tier)}</span></div>
-          <p class="detail-desc">${esc(g.desc)}</p>
-          <div class="detail-price-box">
-            <span class="detail-price-val">${fmt(cur)}냥</span>
-            <span class="${isUp ? 'delta-up' : 'delta-down'}">${isUp ? '+' : ''}${diffPct}% (${isUp ? '▲' : '▼'})</span>
+      const tag = cityTag(city.id, g.id);
+      const tagLabel = tag === 'specialty' ? `${city.name} 특산 · 매입 저렴` : (tag === 'demand' ? `${city.name} 수요 · 매도 고가` : `${city.name} 시세`);
+      const best = bestSellCity(g.id, city.id);
+      const gain = best ? Math.round((best.price / cur - 1) * 100) : 0;
+      detail.innerHTML = `
+        <div class="ex-good-head">
+          <span class="good-ic is-lg">${goodIconSvg(g.id)}</span>
+          <div class="ex-good-title">
+            <h3>${esc(g.name)}</h3>
+            <span class="good-tag is-${tag} is-wide">${esc(tagLabel)}</span>
           </div>
-          <div class="stepper">
-            <button type="button" data-act="qty-minus" aria-label="수량 줄이기">-</button>
+          <div class="ex-good-price">
+            <b>${fmt(cur)}냥</b>
+            <span class="${isUp ? 'delta-up' : 'delta-down'}">${isUp ? '+' : ''}${diffPct}%</span>
+          </div>
+        </div>
+        <div class="ex-good-desc">${esc(g.desc)}</div>
+        <div class="chart-paper ex-chart-paper"><svg id="priceChart" viewBox="0 0 320 108"></svg></div>
+        <div class="ex-good-mid">
+          <div class="range-row">
+            ${[['1h', '1시간'], ['24h', '24시간'], ['7d', '7일']].map(([r, label]) => `<button type="button" class="range-btn ${App.range === r ? 'is-active' : ''}" data-act="range" data-range="${r}">${label}</button>`).join('')}
+          </div>
+          <div class="arb-line">${best ? `최고 매도 <b>${esc(best.city.name)}</b> ${fmt(best.price)}냥 · 차익 <b class="${gain > 0 ? 'delta-up' : 'delta-down'}">${gain > 0 ? '+' : ''}${gain}%</b>` : ''}</div>
+        </div>
+        <div class="ex-trade-row">
+          <div class="stepper compact">
+            <button type="button" data-act="qty-minus" aria-label="수량 줄이기">−</button>
             <div class="stepper-val">×${App.qty}</div>
             <button type="button" data-act="qty-plus" aria-label="수량 늘리기">+</button>
           </div>
-          <div class="trade-btns">
-            <button type="button" class="btn-jade" data-act="buy">매입 (${fmt(cur * App.qty)}냥)</button>
-            <button type="button" class="btn-vermilion" data-act="sell">매도 (${fmt(cur * App.qty)}냥)</button>
-          </div>
-          <div class="detail-meta-row">
-            <span>보유: ${owned}개</span>
-            <span>${owned > 0 ? `평균 매입: ${fmt(avg)}냥` : '보유 물량 없음'}</span>
-          </div>
+          <button type="button" class="btn-jade" data-act="buy">매입 ${fmt(cur * App.qty)}냥</button>
+          <button type="button" class="btn-vermilion" data-act="sell">매도 ${fmt(cur * App.qty)}냥</button>
+        </div>
+        <div class="detail-meta-row ex-meta-dark">
+          <span>보유 ${owned}개</span>
+          <span>${owned > 0 ? `평균 매입 ${fmt(avg)}냥` : '보유 물량 없음'}</span>
         </div>`;
-      renderChart(g);
+      renderChart(g, cur);
     } else if (App.exTab === 'junk') {
       const bonus = sangjaeBonus();
       const owned = D.junkItems.map(j => Object.assign({}, j, { qty: ch.junk[j.id] || 0 }));
@@ -883,39 +1063,34 @@
         const firstOwned = owned.find(j => j.qty > 0) || owned[0];
         App.exSel.junk = firstOwned.id;
       }
-      head.innerHTML = `<span>상재 잡템</span><span class="sub">보유 ${fmt(totalQty)}개 · 상재 보너스 +${bonus}%</span>`;
+      head.innerHTML = `<span>상재 잡템</span><span class="sub">보유 ${fmt(totalQty)}개 · 보너스 +${bonus}%</span>`;
       grid.innerHTML = owned.map(j => {
         const unit = Math.round(j.value * (1 + bonus / 100));
         return `
           <button type="button" class="good-card ${j.id === App.exSel.junk ? 'is-selected' : ''} ${j.qty <= 0 ? 'is-dim' : ''}" data-act="sel-junk" data-jid="${j.id}">
-            <div class="good-top"><span class="good-name">${esc(j.name)}</span><span class="good-qty">×${j.qty}</span></div>
-            <div class="good-price-row"><span>${fmt(unit)}냥/개</span><span class="good-sub">+${bonus}%</span></div>
+            <span class="good-ic">${goodIconSvg('_junk')}</span>
+            <span class="good-main">
+              <span class="good-top"><span class="good-name">${esc(j.name)}</span><span class="good-qty">×${j.qty}</span></span>
+              <span class="good-price-row"><span>${fmt(unit)}냥</span><span class="delta-up">+${bonus}%</span></span>
+            </span>
           </button>`;
       }).join('');
       const sel = owned.find(j => j.id === App.exSel.junk) || owned[0];
       const selUnit = Math.round(sel.value * (1 + bonus / 100));
-      center.innerHTML = `
-        <div class="paper-card">
-          <h4>상재(商賣) 안내</h4>
-          <p>사냥 전리품(잡템)을 마을 상점에 <b>즉시 냥</b>으로 바꾸는 안정 소득입니다. 거래소 시세 변동 없이 바로 정산됩니다.</p>
-          <div class="paper-row"><span>기본 상재 보너스</span><span class="plus">+5%</span></div>
-          <div class="paper-row"><span>신용 ${creditLevel()}급 ${creditName(creditLevel())} 보정</span><span class="plus">+${(creditLevel() - 1) * 2}%</span></div>
-          <div class="paper-row"><span>상재 안목 단련 (대장간)</span><span class="${ch.upgrades.sangjae_up ? 'plus' : ''}">${ch.upgrades.sangjae_up ? '+10%' : '미단련'}</span></div>
-          <div class="paper-row big"><span>상재 보너스 합계</span><span>+${bonus}%</span></div>
-          <div class="paper-row big"><span>보유 잡템 정산 예정</span><span>${fmt(totalBonus)}냥</span></div>
-          <div class="paper-actions"><button type="button" class="btn-jade" data-act="junk-sell-all" ${totalQty <= 0 ? 'disabled' : ''}>전체 상재 판매 (${fmt(totalQty)}개)</button></div>
-        </div>`;
-      right.innerHTML = `
-        <div class="detail-paper">
-          <div class="detail-head"><h3>${esc(sel.name)}</h3><span class="origin-tag">상재 잡템</span></div>
-          <p class="detail-desc">${esc(sel.desc)}</p>
-          <div class="detail-price-box">
-            <span class="detail-price-val">${fmt(selUnit)}냥</span>
-            <span class="delta-up">기본 ${fmt(sel.value)}냥 +${bonus}%</span>
-          </div>
-          <div class="detail-meta-row"><span>보유 수량: ${sel.qty}개</span><span>전부 판매 시 ${fmt(selUnit * sel.qty)}냥</span></div>
-          <button type="button" class="btn-jade full-btn" data-act="junk-sell" data-jid="${sel.id}" ${sel.qty <= 0 ? 'disabled' : ''}>이 품목 전부 상재 판매</button>
-          <div class="paper-note">사냥에서 얻은 상재 잡템은 승리 배너에서 바로 정산됩니다. 채집 재료·영석은 좌판(Phase 2 실유저 거래소)에서 다룹니다.</div>
+      detail.innerHTML = `
+        <div class="ex-good-head">
+          <span class="good-ic is-lg">${goodIconSvg('_junk')}</span>
+          <div class="ex-good-title"><h3>${esc(sel.name)}</h3><span class="good-tag is-specialty is-wide">상재 잡템 · +${bonus}%</span></div>
+          <div class="ex-good-price"><b>${fmt(selUnit)}냥</b><span class="delta-up">기본 ${fmt(sel.value)}냥</span></div>
+        </div>
+        <div class="ex-good-desc">${esc(sel.desc)} 사냥 전리품은 상점에 곧바로 냥으로 바꿀 수 있습니다.</div>
+        <div class="ex-kv"><span>기본 상재 보너스</span><b class="plus">+5%</b></div>
+        <div class="ex-kv"><span>신용 ${creditLevel()}급 ${creditName(creditLevel())} 보정</span><b class="plus">+${(creditLevel() - 1) * 2}%</b></div>
+        <div class="ex-kv"><span>상재 안목 단련</span><b class="${ch.upgrades.sangjae_up ? 'plus' : ''}">${ch.upgrades.sangjae_up ? '+10%' : '미단련'}</b></div>
+        <div class="ex-kv is-big"><span>보유 잡템 ${fmt(totalQty)}개 정산 예정</span><b>${fmt(totalBonus)}냥</b></div>
+        <div class="ex-trade-row">
+          <button type="button" class="btn-jade" data-act="junk-sell" data-jid="${sel.id}" ${sel.qty <= 0 ? 'disabled' : ''}>이 품목 전부 판매 (${fmt(selUnit * sel.qty)}냥)</button>
+          <button type="button" class="btn-vermilion" data-act="junk-sell-all" ${totalQty <= 0 ? 'disabled' : ''}>전체 상재 판매 (${fmt(totalQty)}개)</button>
         </div>`;
     } else if (App.exTab === 'upgrades') {
       const list = D.upgrades;
@@ -925,31 +1100,28 @@
         const bought = !!ch.upgrades[u.id];
         return `
           <button type="button" class="good-card ${u.id === App.exSel.upgrade ? 'is-selected' : ''}" data-act="sel-upgrade" data-uid="${u.id}">
-            <div class="good-top"><span class="good-name">${esc(u.name)}</span><span class="good-qty">${bought ? '완료' : esc(u.tier)}</span></div>
-            <div class="good-price-row"><span>${bought ? '적용 중' : `${fmt(u.cost)}냥`}</span></div>
+            <span class="good-ic">${goodIconSvg('_forge')}</span>
+            <span class="good-main">
+              <span class="good-top"><span class="good-name">${esc(u.name)}</span><span class="good-qty">${bought ? '완료' : esc(u.tier)}</span></span>
+              <span class="good-price-row"><span>${bought ? '적용 중' : `${fmt(u.cost)}냥`}</span></span>
+            </span>
           </button>`;
       }).join('');
       const u = list.find(x => x.id === App.exSel.upgrade) || list[0];
       const bought = !!ch.upgrades[u.id];
-      center.innerHTML = `
-        <div class="paper-card">
-          <div class="detail-head"><h3>${esc(u.name)}</h3><span class="origin-tag">${esc(u.tier)}</span></div>
-          <p>${esc(u.desc)}</p>
-          <div class="paper-row"><span>효과</span><span class="plus">${esc(u.effect || u.tier)}</span></div>
-          <div class="paper-row big"><span>단련 비용</span><span>${bought ? '단련 완료' : `${fmt(u.cost)}냥`}</span></div>
-          <div class="paper-actions">
-            <button type="button" class="${bought ? 'btn-ghost' : 'btn-jade'}" data-act="upgrade-buy" data-uid="${u.id}" ${bought || ch.gold < u.cost ? 'disabled' : ''}>${bought ? '이미 단련 완료' : (ch.gold < u.cost ? '보유 냥 부족' : `단련하기 (${fmt(u.cost)}냥)`)}</button>
-          </div>
-          <div class="paper-note">단련 효과는 다음 전투부터 적용됩니다. 공격 +15% · 체력 +18% · 포격 +25% · 기력 회복 +20% · 상재 +10%.</div>
-        </div>`;
-      right.innerHTML = `
-        <div class="paper-card">
-          <h4>단련 현황</h4>
-          <div class="upgrade-list">
-            ${list.map(u2 => `<div class="upgrade-mini ${ch.upgrades[u2.id] ? '' : 'is-off'}"><span>${esc(u2.name)}</span><span>${ch.upgrades[u2.id] ? esc(u2.tier) : '미단련'}</span></div>`).join('')}
-          </div>
-          <div class="paper-note">상재 안목은 상점의 상재 보너스를 +10% 올려 줍니다.</div>
-        </div>`;
+      detail.innerHTML = `
+        <div class="ex-good-head">
+          <span class="good-ic is-lg">${goodIconSvg('_forge')}</span>
+          <div class="ex-good-title"><h3>${esc(u.name)}</h3><span class="good-tag is-demand is-wide">${esc(u.tier)}</span></div>
+          <div class="ex-good-price"><b>${bought ? '단련 완료' : `${fmt(u.cost)}냥`}</b></div>
+        </div>
+        <div class="ex-good-desc">${esc(u.desc)}</div>
+        <div class="ex-kv"><span>효과</span><b class="plus">${esc(u.effect || u.tier)}</b></div>
+        <div class="ex-kv"><span>단련 현황</span><span>${list.filter(x => ch.upgrades[x.id]).length} / ${list.length}</span></div>
+        <div class="ex-trade-row">
+          <button type="button" class="${bought ? 'btn-ghost' : 'btn-jade'}" data-act="upgrade-buy" data-uid="${u.id}" ${bought || ch.gold < u.cost ? 'disabled' : ''}>${bought ? '이미 단련 완료' : (ch.gold < u.cost ? '보유 냥 부족' : `단련하기 (${fmt(u.cost)}냥)`)}</button>
+        </div>
+        <div class="ex-note">단련 효과는 다음 전투부터 적용됩니다. 공격 +15% · 체력 +18% · 포격 +25% · 기력 회복 +20% · 상재 +10%.</div>`;
     } else if (App.exTab === 'hires') {
       const list = D.mercenaries;
       if (!App.exSel.hire) App.exSel.hire = list[0].id;
@@ -958,71 +1130,65 @@
         const hired = !!ch.hires[m.id];
         return `
           <button type="button" class="good-card ${m.id === App.exSel.hire ? 'is-selected' : ''}" data-act="sel-hire" data-hid="${m.id}">
-            <div class="good-top"><span class="good-name">${esc(m.name)}</span><span class="good-qty">${hired ? '합류' : esc(m.tier)}</span></div>
-            <div class="good-price-row"><span>${hired ? '상단 소속' : `${fmt(m.cost)}냥`}</span></div>
+            <span class="good-ic">${goodIconSvg('_hire')}</span>
+            <span class="good-main">
+              <span class="good-top"><span class="good-name">${esc(m.name)}</span><span class="good-qty">${hired ? '합류' : esc(m.tier)}</span></span>
+              <span class="good-price-row"><span>${hired ? '상단 소속' : `${fmt(m.cost)}냥`}</span></span>
+            </span>
           </button>`;
       }).join('');
       const m = list.find(x => x.id === App.exSel.hire) || list[0];
       const hired = !!ch.hires[m.id];
-      center.innerHTML = `
-        <div class="paper-card">
-          <div class="detail-head"><h3>${esc(m.name)}</h3><span class="origin-tag">${esc(m.tier)}</span></div>
-          <p>${esc(m.desc)}</p>
-          <div class="paper-row big"><span>고용 비용</span><span>${hired ? '고용 완료' : `${fmt(m.cost)}냥`}</span></div>
-          <div class="paper-actions">
-            <button type="button" class="${hired ? 'btn-ghost' : 'btn-jade'}" data-act="hire-buy" data-hid="${m.id}" ${hired || ch.gold < m.cost ? 'disabled' : ''}>${hired ? '이미 고용함' : (ch.gold < m.cost ? '보유 냥 부족' : `고용하기 (${fmt(m.cost)}냥)`)}</button>
-          </div>
-          <div class="paper-note">부대 편성 상한은 주인공 포함 12기입니다. v0.2 프로토타입에서는 12기 고정 편성이며, 고용 기록은 저장됩니다.</div>
-        </div>`;
-      right.innerHTML = `
-        <div class="paper-card">
-          <h4>내 부대 현황 (12기)</h4>
-          <div class="upgrade-list">
-            ${D.initialSquad.map(u => `<div class="upgrade-mini"><span>${esc(u.name)} · ${esc(u.roleTag || u.label)}</span><span>${u.maxMp ? '기력 ' + u.maxMp : '—'}</span></div>`).join('')}
-          </div>
-        </div>`;
+      detail.innerHTML = `
+        <div class="ex-good-head">
+          <span class="good-ic is-lg">${goodIconSvg('_hire')}</span>
+          <div class="ex-good-title"><h3>${esc(m.name)}</h3><span class="good-tag is-demand is-wide">${esc(m.tier)}</span></div>
+          <div class="ex-good-price"><b>${hired ? '고용 완료' : `${fmt(m.cost)}냥`}</b></div>
+        </div>
+        <div class="ex-good-desc">${esc(m.desc)}</div>
+        <div class="ex-kv"><span>부대 편성</span><span>주인공 1 + 용병 11 = 12기 고정</span></div>
+        <div class="ex-trade-row">
+          <button type="button" class="${hired ? 'btn-ghost' : 'btn-jade'}" data-act="hire-buy" data-hid="${m.id}" ${hired || ch.gold < m.cost ? 'disabled' : ''}>${hired ? '이미 고용함' : (ch.gold < m.cost ? '보유 냥 부족' : `고용하기 (${fmt(m.cost)}냥)`)}</button>
+        </div>
+        <div class="ex-note">내 부대 12기: ${D.initialSquad.map(u => esc(u.name)).join(' · ')}</div>`;
     } else if (App.exTab === 'stall') {
       const listings = ch.listings || (ch.listings = []);
-      head.innerHTML = `<span>내 좌판 (데모)</span><span class="sub">등록 ${listings.length}건 · 서버 매물 0건</span>`;
+      head.innerHTML = `<span>내 좌판</span><span class="sub">등록 ${listings.length}건</span>`;
       grid.innerHTML = listings.length ? listings.map(l => `
-        <div class="good-card">
-          <div class="good-top"><span class="good-name">${esc(listingName(l))}</span><span class="good-qty">×${l.qty}</span></div>
-          <div class="good-price-row"><span>${fmt(l.price)}냥</span><span class="good-sub">데모 · 미체결</span></div>
-          <button type="button" class="btn-ghost" style="min-height:30px;font-size:11px;border-radius:3px" data-act="stall-cancel" data-lid="${l.id}">좌판에서 내리기</button>
-        </div>`).join('') : `<div class="good-card is-dim" style="grid-column:1/-1"><span class="good-name">등록한 좌판이 없습니다</span><span class="good-sub">가운데에서 품목을 골라 좌판 등록을 연습해 보세요. 실유저 거래소는 Phase 2에서 열립니다.</span></div>`;
+        <div class="good-card is-listing">
+          <span class="good-ic">${goodIconSvg(l.kind === 'good' ? l.itemId : '_stall')}</span>
+          <span class="good-main">
+            <span class="good-top"><span class="good-name">${esc(listingName(l))}</span><span class="good-qty">×${l.qty}</span></span>
+            <span class="good-price-row"><span>${fmt(l.price)}냥</span></span>
+          </span>
+          <button type="button" class="btn-ghost stall-out" data-act="stall-cancel" data-lid="${l.id}">내리기</button>
+        </div>`).join('') : `<div class="good-card is-dim" style="grid-column:1/-1"><span class="good-main"><span class="good-name">올린 물건이 없습니다</span><span class="good-sub">오른쪽에서 품목을 골라 좌판에 올려 보세요.</span></span></div>`;
 
       const opts = ownedItemOptions();
-      center.innerHTML = `
-        <div class="paper-card">
-          <h4>좌판 등록 (데모)</h4>
-          <div class="notice-box">
-            v0.2 프로토타입 공지 — 실유저 거래소(좌판)는 Phase 2 Supabase 서버에서 열립니다.
-            지금은 <b>가짜 매물이나 AI 샘플 가격을 표시하지 않으며</b>, 내 좌판 등록 연습만 제공합니다.
-            등록한 품목은 실제로 체결되지 않습니다. (현재 서버 매물 0건)
-          </div>
-          ${opts.length ? `
-          <div class="stall-form">
-            <div class="span2"><label for="stallItem">품목</label><select id="stallItem">${opts.map(o => `<option value="${o.key}">${esc(o.label)}</option>`).join('')}</select></div>
-            <div><label for="stallQty">수량</label><input id="stallQty" type="number" min="1" step="1" value="1"></div>
-            <div><label for="stallPrice">희망가(냥)</label><input id="stallPrice" type="number" min="1" step="10" value="${opts[0].hint}"></div>
-            <div class="span2"><button type="button" class="btn-jade" style="width:100%;min-height:42px;border-radius:4px;font-weight:700" data-act="stall-register">좌판에 올리기 (데모)</button></div>
-          </div>` : `<p class="paper-note">좌판에 올릴 수 있는 보유 품목(교역품·채집 재료·상재 잡템)이 없습니다. 사냥이나 채집, 교역품 매입 후 다시 시도하세요.</p>`}
-        </div>`;
-      right.innerHTML = `
-        <div class="paper-card">
-          <h4>거래소 규칙 (Phase 2 예정)</h4>
-          <div class="paper-row"><span>판매 수수료</span><span>기본 5% → 신용 최저 2%</span></div>
-          <div class="paper-row"><span>보증 등록비</span><span>고가 등록 0.5% (체결 시 환급)</span></div>
-          <div class="paper-row"><span>거래 카테고리</span><span>교역품·재료 / 공방 장비 / 용병</span></div>
-          <div class="paper-note">수수료는 서버 체결 시에만 발생합니다. v0.2 데모 등록에는 비용이 없습니다.</div>
-          <h4 style="margin-top:4px">보유 자산 요약</h4>
-          ${assetSummaryHtml()}
-        </div>`;
+      const inv = Object.keys(ch.inventory).filter(k => ch.inventory[k] > 0).length;
+      const mats = Object.keys(ch.materials || {}).filter(k => ch.materials[k] > 0).length;
+      const junks = Object.keys(ch.junk || {}).filter(k => ch.junk[k] > 0).length;
+      detail.innerHTML = `
+        <div class="ex-good-head">
+          <span class="good-ic is-lg">${goodIconSvg('_stall')}</span>
+          <div class="ex-good-title"><h3>내 좌판</h3><span class="good-tag is-specialty is-wide">등록 ${listings.length}건 · 판매 수수료 5%</span></div>
+          <div class="ex-good-price"><b>${fmt(ch.gold)}냥</b></div>
+        </div>
+        <div class="ex-good-desc">좌판에는 아직 다른 상인의 물건이 없습니다. 내 물건을 올려 값을 매겨 두는 것만 할 수 있고, 실제로 팔리지는 않습니다.</div>
+        ${opts.length ? `
+        <div class="stall-form">
+          <div><label for="stallItem">품목</label><select id="stallItem">${opts.map(o => `<option value="${o.key}">${esc(o.label)}</option>`).join('')}</select></div>
+          <div><label for="stallQty">수량</label><input id="stallQty" type="number" min="1" step="1" value="1"></div>
+          <div><label for="stallPrice">희망가(냥)</label><input id="stallPrice" type="number" min="1" step="10" value="${opts[0].hint}"></div>
+          <div><button type="button" class="btn-jade" data-act="stall-register">좌판에 올리기</button></div>
+        </div>` : `<p class="ex-note">좌판에 올릴 수 있는 보유 품목이 없습니다. 사냥·채집·교역으로 물건을 모은 뒤 다시 시도하세요.</p>`}
+        <div class="ex-kv"><span>보유 자산</span><span>교역품 ${inv}종 · 채집 재료 ${mats}종 · 상재 잡템 ${junks}종</span></div>`;
     }
     head.scrollTop = 0;
     grid.scrollTop = prevScroll;
     updateCenterTitle();
   }
+
 
   function listingName(l) {
     if (l.kind === 'good') { const g = D.goods.find(x => x.id === l.itemId); return g ? g.name : l.itemId; }
@@ -1031,29 +1197,23 @@
   }
   function ownedItemOptions() {
     const ch = App.ch; const out = [];
-    D.goods.forEach(g => { const q = ch.inventory[g.id] || 0; if (q > 0) out.push({ key: `good:${g.id}`, label: `${g.name} ×${q} (교역품)`, hint: Math.round(App.prices[g.id] || g.base) }); });
+    D.goods.forEach(g => { const q = ch.inventory[g.id] || 0; if (q > 0) out.push({ key: `good:${g.id}`, label: `${g.name} ×${q} (교역품)`, hint: Math.round(cityPrice(ch.cityId || 'hanyang', g.id)) }); });
     Object.keys(D.materials).forEach(k => { const q = (ch.materials || {})[k] || 0; if (q > 0) out.push({ key: `mat:${k}`, label: `${D.materials[k].name} ×${q} (채집 재료)`, hint: D.materials[k].value }); });
     D.junkItems.forEach(j => { const q = (ch.junk || {})[j.id] || 0; if (q > 0) out.push({ key: `junk:${j.id}`, label: `${j.name} ×${q} (상재 잡템)`, hint: j.value }); });
     return out;
   }
-  function assetSummaryHtml() {
-    const ch = App.ch;
-    const inv = Object.keys(ch.inventory).filter(k => ch.inventory[k] > 0).length;
-    const mats = Object.keys(ch.materials || {}).filter(k => ch.materials[k] > 0).length;
-    const junk = Object.keys(ch.junk || {}).filter(k => ch.junk[k] > 0).length;
-    return `
-      <div class="paper-row"><span>냥</span><span>${fmt(ch.gold)}냥</span></div>
-      <div class="paper-row"><span>교역품</span><span>${inv}종</span></div>
-      <div class="paper-row"><span>채집 재료</span><span>${mats}종</span></div>
-      <div class="paper-row"><span>상재 잡템</span><span>${junk}종</span></div>`;
-  }
 
-  function renderChart(g) {
+  function renderChart(g, curPrice) {
     const svg = $('priceChart'); if (!svg) return;
-    const histAll = App.history[g.id] || [g.base];
+    const mul = curPrice / ((App.prices && App.prices[g.id]) || g.base);
+    const histAll = (App.history[g.id] || [g.base]).map(v => Math.round(v * mul));
     const sliceLen = App.range === '1h' ? 12 : (App.range === '24h' ? 20 : histAll.length);
     const pts = histAll.slice(-sliceLen);
-    const W = 320, H = 150, padX = 12, padY = 18;
+    // 실제 픽셀 폭에 맞춰 viewBox를 잡아 글씨가 과하게 커지지 않게 한다
+    const W = Math.max(240, Math.round(svg.getBoundingClientRect().width || 320));
+    const H = window.innerHeight < 460 ? 68 : Math.max(86, Math.min(112, Math.round(W * 0.16)));
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    const padX = 10, padY = 14;
     const min = Math.min(...pts) * 0.96;
     const max = Math.max(...pts) * 1.04;
     const span = Math.max(10, max - min);
@@ -1075,16 +1235,17 @@
     const bars = coords.map((c, i) => {
       const prev = i > 0 ? coords[i - 1][2] : c[2];
       const up = c[2] >= prev;
-      const bh = 8 + Math.abs(c[2] - prev) / span * 55;
-      return `<rect x="${(c[0] - 2.5).toFixed(1)}" y="${(H - padY - Math.min(26, bh)).toFixed(1)}" width="5" height="${Math.min(26, bh).toFixed(1)}" fill="${up ? 'rgba(56,107,79,0.38)' : 'rgba(155,63,50,0.38)'}"/>`;
+      const maxBar = H * 0.2;
+      const bh = 4 + Math.abs(c[2] - prev) / span * maxBar * 1.6;
+      return `<rect x="${(c[0] - 2.2).toFixed(1)}" y="${(H - padY - Math.min(maxBar, bh)).toFixed(1)}" width="4.4" height="${Math.min(maxBar, bh).toFixed(1)}" fill="${up ? 'rgba(56,107,79,0.38)' : 'rgba(155,63,50,0.38)'}"/>`;
     }).join('');
     svg.innerHTML = `
       ${gridLines}${bars}
       <path d="${areaD}" fill="${areaColor}"/>
-      <path d="${pathD}" fill="none" stroke="${lineColor}" stroke-width="2.4" stroke-linejoin="round"/>
-      <circle cx="${lastC[0]}" cy="${lastC[1]}" r="4" fill="${lineColor}" stroke="#f6ebd5" stroke-width="1.5"/>
-      <text x="${W - padX}" y="13" text-anchor="end" font-size="11" font-weight="700" fill="#4e4033">고점 ${fmt(max)}냥</text>
-      <text x="${padX}" y="${H - 4}" font-size="11" font-weight="600" fill="#4e4033">저점 ${fmt(min)}냥</text>`;
+      <path d="${pathD}" fill="none" stroke="${lineColor}" stroke-width="2.2" stroke-linejoin="round"/>
+      <circle cx="${lastC[0]}" cy="${lastC[1]}" r="3.6" fill="${lineColor}" stroke="#f6ebd5" stroke-width="1.4"/>
+      <text x="${W - padX}" y="11" text-anchor="end" font-size="10.5" font-weight="700" fill="#4e4033">고점 ${fmt(max)}냥</text>
+      <text x="${padX}" y="${H - 3}" font-size="10.5" font-weight="600" fill="#4e4033">저점 ${fmt(min)}냥</text>`;
   }
 
   function onExchangeClick(e) {
@@ -1092,32 +1253,33 @@
     if (!el || el.disabled) return;
     const act = el.dataset.act;
     const ch = App.ch; if (!ch) return;
+    const city = D.cities.find(c => c.id === App.marketCityId) || D.cities[0];
     if (act === 'sel-good') { App.exSel.good = el.dataset.gid; App.qty = 1; playSfx('click'); renderExchange(); return; }
     if (act === 'sel-junk') { App.exSel.junk = el.dataset.jid; playSfx('click'); renderExchange(); return; }
     if (act === 'sel-upgrade') { App.exSel.upgrade = el.dataset.uid; playSfx('click'); renderExchange(); return; }
     if (act === 'sel-hire') { App.exSel.hire = el.dataset.hid; playSfx('click'); renderExchange(); return; }
     if (act === 'range') { App.range = el.dataset.range; playSfx('click'); renderExchange(); return; }
-    if (act === 'qty-minus') { App.qty = Math.max(1, App.qty - 1); renderExchange(); return; }
-    if (act === 'qty-plus') { App.qty = Math.min(50, App.qty + 1); renderExchange(); return; }
+    if (act === 'qty-minus') { App.qty = Math.max(1, App.qty - 1); playSfx('click'); renderExchange(); return; }
+    if (act === 'qty-plus') { App.qty = Math.min(50, App.qty + 1); playSfx('click'); renderExchange(); return; }
 
     if (act === 'buy') {
       const g = D.goods.find(x => x.id === App.exSel.good);
-      const price = App.prices[g.id]; const total = price * App.qty;
+      const price = cityPrice(city.id, g.id); const total = price * App.qty;
       if (ch.gold < total) { toast('보유 냥이 부족해요.'); return; }
       const prevQty = ch.inventory[g.id] || 0, prevAvg = ch.avgCost[g.id] || 0;
       ch.gold -= total; ch.inventory[g.id] = prevQty + App.qty;
       ch.avgCost[g.id] = Math.round(((prevQty * prevAvg) + total) / ch.inventory[g.id]);
       ch.creditXp += 10 * App.qty;
-      saveCh(); playSfx('coin'); toast(`${g.name} ${App.qty}개 매입 (-${fmt(total)}냥)`);
+      saveCh(); playSfx('coin'); toast(`${city.name}에서 ${g.name} ${App.qty}개 매입 (-${fmt(total)}냥)`);
       updateHud(); renderExchange(); return;
     }
     if (act === 'sell') {
       const g = D.goods.find(x => x.id === App.exSel.good);
       const owned = ch.inventory[g.id] || 0;
       if (owned < App.qty) { toast('보유 수량이 부족해요.'); return; }
-      const total = App.prices[g.id] * App.qty;
+      const total = cityPrice(city.id, g.id) * App.qty;
       ch.gold += total; ch.inventory[g.id] = owned - App.qty; ch.creditXp += 14 * App.qty;
-      saveCh(); playSfx('coin'); toast(`${g.name} ${App.qty}개 매도 (+${fmt(total)}냥)`);
+      saveCh(); playSfx('coin'); toast(`${city.name}에서 ${g.name} ${App.qty}개 매도 (+${fmt(total)}냥)`);
       updateHud(); renderExchange(); return;
     }
     if (act === 'junk-sell' || act === 'junk-sell-all') {
@@ -1147,7 +1309,7 @@
       if (!m || ch.hires[m.id]) return;
       if (ch.gold < m.cost) { toast('보유 냥이 부족해요.'); return; }
       ch.gold -= m.cost; ch.hires[m.id] = true;
-      saveCh(); playSfx('horn'); toast(`${m.name} 합류! (v0.2 프로토타입은 12기 고정 편성)`);
+      saveCh(); playSfx('horn'); toast(`${m.name} 합류! (12기 고정 편성)`);
       updateHud(); renderExchange(); return;
     }
     if (act === 'stall-register') {
@@ -1165,7 +1327,7 @@
       else if (kind === 'mat') ch.materials[itemId] -= qty;
       else ch.junk[itemId] -= qty;
       ch.listings.push({ id: 'l' + Date.now() + Math.floor(Math.random() * 1000), kind, itemId, qty, price, at: Date.now() });
-      saveCh(); playSfx('click'); toast('좌판에 올렸습니다 (데모 · 실제 체결 없음)');
+      saveCh(); playSfx('click'); toast('좌판에 올렸습니다.');
       renderExchange(); return;
     }
     if (act === 'stall-cancel') {
@@ -1183,24 +1345,31 @@
   }
 
   // ══════════════════════════════════════════════════════════
-  //  WORLD MAP
+  //  교역 지도 (역참 · 상단 출항)
   // ══════════════════════════════════════════════════════════
+  function routePoints(r) {
+    const a = D.cities.find(c => c.id === r.from), b = D.cities.find(c => c.id === r.to);
+    return [[a.x, a.y]].concat(r.via || []).concat([[b.x, b.y]]);
+  }
+
   function renderMap() {
     const ch = App.ch; if (!ch) return;
     const svg = $('mapSvg'), pinsLayer = $('mapPins'), regLayer = $('mapRegions');
-    svg.innerHTML = D.routes.map(([aId, bId]) => {
-      const a = D.cities.find(c => c.id === aId), b = D.cities.find(c => c.id === bId);
-      return `<line x1="${a.x}%" y1="${a.y}%" x2="${b.x}%" y2="${b.y}%" stroke="#4c351e" stroke-width="2" stroke-dasharray="5 5" opacity="0.72"/>`;
+    svg.innerHTML = D.routes.map(r => {
+      const pts = routePoints(r).map(p => `${p[0]},${p[1]}`).join(' ');
+      if (r.type === 'sea') return `<polyline points="${pts}" fill="none" stroke="#e4efeb" stroke-width="2.4" stroke-dasharray="6 6" opacity="0.9" vector-effect="non-scaling-stroke"/>`;
+      return `<polyline points="${pts}" fill="none" stroke="#4c351e" stroke-width="2.6" opacity="0.8" vector-effect="non-scaling-stroke"/>`;
     }).join('');
+    let voyageDot = '';
     if (App.voyage) {
       const v = App.voyage;
       const from = D.cities.find(c => c.id === v.from), to = D.cities.find(c => c.id === v.to);
       const p = Math.min(1, (Date.now() - v.start) / (v.dur * 1000));
       const x = from.x + (to.x - from.x) * p, y = from.y + (to.y - from.y) * p;
-      svg.innerHTML += `<circle cx="${x}%" cy="${y}%" r="6" fill="#9b3f32" stroke="#f6ebd5" stroke-width="2"/>`;
+      voyageDot = `<div class="voyage-dot" style="left:${x}%;top:${y}%"></div>`;
     }
     regLayer.innerHTML = D.regions.map(r => `<div class="map-region-label" style="left:${r.x}%;top:${r.y}%">${esc(r.name)}</div>`).join('');
-    pinsLayer.innerHTML = D.cities.map(c => {
+    pinsLayer.innerHTML = voyageDot + D.cities.map(c => {
       const isCur = c.id === ch.cityId, isSel = c.id === App.selectedCityId;
       return `
         <button type="button" class="city-pin ${isCur ? 'is-current' : ''} ${isSel ? 'is-selected' : ''}" style="left:${c.x}%;top:${c.y}%" data-city="${c.id}">
@@ -1209,20 +1378,20 @@
     }).join('');
     const sel = D.cities.find(c => c.id === App.selectedCityId) || D.cities[0];
     $('mapCityName').textContent = `${sel.region} · ${sel.name}`;
-    $('mapCitySpec').textContent = sel.specialty;
-    $('mapCityMeta').textContent = `특산물: ${sel.specialty} (${sel.bonus}) · 이동 소요 약 ${sel.travelSec}초 · 누적 교역 신용 ${creditLevel()}급 ${creditName(creditLevel())}`;
+    $('mapCitySpec').textContent = sel.tag;
+    $('mapCityMeta').textContent = `특산: ${sel.specialty.map(goodName).join(' · ')} / 수요: ${sel.demand.map(goodName).join(' · ')}`;
     const goBtn = $('btnSailCity');
-    if (sel.id === ch.cityId) { goBtn.textContent = '현재 주둔지 (교역소 열기)'; goBtn.disabled = false; }
+    if (sel.id === ch.cityId) { goBtn.textContent = '이 도시 장시 열기'; goBtn.disabled = false; }
     else if (App.voyage) { goBtn.textContent = '상단 이동 중…'; goBtn.disabled = true; }
     else { goBtn.textContent = `${sel.name}으로 상단 출항`; goBtn.disabled = false; }
   }
 
   function startVoyage(toCityId) {
     const ch = App.ch;
-    if (toCityId === ch.cityId) { openExchange('goods'); return; }
+    if (toCityId === ch.cityId) { openExchange('goods', ch.cityId); return; }
     const target = D.cities.find(c => c.id === toCityId);
     if (!target || App.voyage) return;
-    App.voyage = { from: ch.cityId, to: toCityId, start: Date.now(), dur: target.travelSec };
+    App.voyage = { from: ch.cityId, to: toCityId, start: Date.now(), dur: Math.max(2, target.travelSec) };
     playSfx('horn'); toast(`${target.name}으로 상단을 보냈어요! (${target.travelSec}초)`);
     renderMap();
   }
@@ -1241,6 +1410,7 @@
       const bonus = 1400 + Math.floor(Math.random() * 900);
       App.ch.gold += bonus; App.ch.creditXp += 35;
       App.selectedCityId = App.ch.cityId;
+      field.placeAtCity(App.ch.cityId);
       saveCh(); playSfx('coin'); toast(`${dest.name} 도착! 교역 정산 +${fmt(bonus)}냥`);
       updateHud(); pill.classList.remove('is-active');
     }
@@ -1250,21 +1420,24 @@
   // ══════════════════════════════════════════════════════════
   //  BATTLE
   // ══════════════════════════════════════════════════════════
-  function startBattle(stageIdx) {
+  function startBattle(packIdx) {
     if (!App.ch) return;
-    const st = D.stages[stageIdx] || D.stages[0];
+    const pack = D.monsterPacks[packIdx] || D.monsterPacks[0];
+    App.lastOutcome = null;
     $('battleBanner').classList.remove('is-open');
     engine.speed = 1; engine.auto = true; engine.orderMode = 'attack'; engine.aimSkill = null;
-    engine.loadStage(stageIdx);
+    engine.loadPack(packIdx);
     engine.running = true;
     goScreen('battle');
     engine.resize(); engine.snapCamera(); engine.emitState();
     playSfx('horn');
-    toast(`${st.title} · ${st.fieldName || st.subtitle} — 전투 시작!`);
+    toast(`${pack.name} · ${pack.foe} Lv.${pack.lv} — 전투 시작!`);
   }
 
-  function handleBattleOutcome(res, stIdx) {
-    const ch = App.ch; const st = D.stages[stIdx];
+  function handleBattleOutcome(res, packIdx) {
+    const ch = App.ch; const pack = D.monsterPacks[packIdx] || D.monsterPacks[0];
+    App.lastOutcome = res;
+    ch.packIdx = packIdx;
     const banner = $('battleBanner'), seal = $('bannerSeal'), title = $('bannerTitle'), desc = $('bannerDesc'), rew = $('bannerRewards');
     const btnRetry = $('btnRetry'), btnHunt = $('btnContinueHunt'), btnTown = $('btnReturnTown');
     ch.stats.battles = (ch.stats.battles || 0) + 1;
@@ -1272,23 +1445,23 @@
     if (res === 'win') {
       ch.stats.wins = (ch.stats.wins || 0) + 1;
       const gained = {}; let junkCount = 0;
-      st.junk.forEach(j => {
+      pack.junk.forEach(j => {
         const q = j.qty + (Math.random() < 0.35 ? 1 : 0);
         ch.junk[j.id] = (ch.junk[j.id] || 0) + q;
         gained[j.id] = q; junkCount += q;
       });
-      ch.gold += st.reward; ch.creditXp += st.credit;
-      ch.stats.earned = (ch.stats.earned || 0) + st.reward;
-      const ups = gainXp(st.xp);
+      ch.gold += pack.reward; ch.creditXp += pack.credit;
+      ch.stats.earned = (ch.stats.earned || 0) + pack.reward;
+      const ups = gainXp(pack.xp);
       saveCh(); updateHud();
       seal.textContent = '勝'; seal.classList.remove('is-lose');
-      title.textContent = `${st.title} 승리`;
+      title.textContent = `${pack.name} 승리`;
       const junkText = Object.keys(gained).map(id => `${(D.junkItems.find(x => x.id === id) || { name: id }).name}×${gained[id]}`).join(', ');
-      desc.textContent = `상재 잡템(${junkText})과 냥·신용도·경험치를 획득했습니다.`;
+      desc.textContent = `${pack.foe}을 물리쳤습니다. 상재 잡템(${junkText})과 냥·신용도·경험치를 획득했습니다.`;
       const chips = [
-        `<span class="reward-chip is-gold">냥 +${fmt(st.reward)}</span>`,
-        `<span class="reward-chip is-credit">신용도 +${st.credit}</span>`,
-        `<span class="reward-chip is-credit">경험치 +${st.xp}</span>`,
+        `<span class="reward-chip is-gold">냥 +${fmt(pack.reward)}</span>`,
+        `<span class="reward-chip is-credit">신용도 +${pack.credit}</span>`,
+        `<span class="reward-chip is-credit">경험치 +${pack.xp}</span>`,
         `<span class="reward-chip">상재 잡템 ${junkCount}개</span>`
       ];
       if (ups) chips.push(`<span class="reward-chip is-lv">레벨 업! Lv.${ch.level}</span>`);
@@ -1306,7 +1479,7 @@
 
   function updateBattleHud(snap) {
     if (!snap) return;
-    $('waveTitle').textContent = snap.stageTitle;
+    $('waveTitle').textContent = snap.packTitle;
     $('waveCount').textContent = `적 ${snap.enemyAlive}/${snap.enemyTotal} · 아군 ${snap.allyAlive}/${snap.allyTotal}`;
     const speedBtn = $('btnSpeed');
     speedBtn.textContent = `${snap.speed}×`;
@@ -1426,18 +1599,29 @@
       else if (act === 'menu-close') closeSheet();
     });
 
-    // ── 필드
-    $('btnFieldTown').addEventListener('click', () => { playSfx('click'); leaveFieldToTown(); });
-    $('fieldLegend').addEventListener('click', (e) => {
-      if (e.target.closest('[data-field-town]')) { playSfx('click'); leaveFieldToTown(); return; }
-      const chip = e.target.closest('.field-chip[data-group]'); if (!chip) return;
-      if (!field.active || field.locked) return;
-      const gi = Number(chip.dataset.group);
-      const g = field.groups[gi]; if (!g) return;
-      field.player.pendingGroup = gi;
-      field.player.path = field.nav.findPath(field.player.x, field.player.y, g.x, g.y);
-      field.player.target = { x: g.x, y: g.y };
+    // ── 오픈월드 지도
+    $('btnFieldTown').addEventListener('click', () => {
       playSfx('click');
+      fadeThrough(() => { goScreen('town'); town.enterFromGate(); toast('한양 마을로 돌아왔습니다'); }, 140);
+    });
+    $('btnZoomIn').addEventListener('click', () => { field.zoomBy(1); playSfx('click'); });
+    $('btnZoomOut').addEventListener('click', () => { field.zoomBy(-1); playSfx('click'); });
+
+    // ── 도시 거리
+    $('btnCityBack').addEventListener('click', () => {
+      playSfx('click');
+      fadeThrough(() => {
+        field.placeAtCity(App.viewCityId);
+        goScreen('field');
+        const z = $('fieldZoneName'); if (z) z.textContent = field.zoneLabel();
+      }, 140);
+    });
+    $('cityBody').addEventListener('click', (e) => {
+      if (e.target.closest('#btnCityMarket')) { openExchange('goods', App.viewCityId); return; }
+      if (e.target.closest('#btnCityTown')) { playSfx('click'); fadeThrough(() => { goScreen('town'); town.enterFromGate(); }, 140); return; }
+      if (e.target.closest('#btnCityMap')) { playSfx('click'); fadeThrough(() => { goScreen('map'); }, 140); return; }
+      const gg = e.target.closest('[data-city-good]');
+      if (gg) { App.exSel.good = gg.dataset.cityGood; App.qty = 1; openExchange('goods', App.viewCityId); }
     });
 
     // ── 전투
@@ -1454,29 +1638,38 @@
     $('btnContinueHunt').addEventListener('click', () => {
       $('battleBanner').classList.remove('is-open');
       playSfx('click');
-      fadeThrough(() => { field.respawn(); goScreen('field'); toast('사냥터로 돌아왔습니다 — 다음 무리를 찾아가세요'); }, 140);
+      fadeThrough(() => {
+        field.resumeAfterBattle(App.lastOutcome === 'win');
+        goScreen('field');
+        const z = $('fieldZoneName'); if (z) z.textContent = field.zoneLabel();
+        toast('조우한 자리로 돌아왔습니다');
+      }, 140);
     });
     $('btnReturnTown').addEventListener('click', () => {
       $('battleBanner').classList.remove('is-open');
       playSfx('click');
-      fadeThrough(() => { goScreen('town'); town.enterFromGate(); toast('한양 마을로 복귀했습니다'); }, 140);
+      fadeThrough(() => {
+        if (App.lastOutcome === 'win') field.resumeAfterBattle(true);
+        App.ch.cityId = 'hanyang'; saveCh();
+        goScreen('town'); town.enterFromGate(); toast('한양 마을로 복귀했습니다');
+      }, 140);
     });
     $('btnRetry').addEventListener('click', () => {
       $('battleBanner').classList.remove('is-open');
       playSfx('horn');
-      engine.loadStage(engine.stageIdx);
+      engine.loadPack(engine.packIdx);
       engine.speed = 1; engine.running = true;
       engine.emitState();
     });
 
-    // ── 지도
+    // ── 교역 지도
     $('mapPins').addEventListener('click', (e) => {
       const btn = e.target.closest('.city-pin'); if (!btn) return;
       App.selectedCityId = btn.dataset.city; playSfx('click'); renderMap();
     });
     $('btnSailCity').addEventListener('click', () => { if (!App.ch) return; startVoyage(App.selectedCityId); });
-    $('btnGoTownFromMap').addEventListener('click', () => { playSfx('click'); fadeThrough(() => goScreen('town'), 120); });
-    $('btnMapBack').addEventListener('click', () => { playSfx('click'); fadeThrough(() => goScreen('town'), 120); });
+    $('btnGoTownFromMap').addEventListener('click', () => { playSfx('click'); fadeThrough(() => { goScreen('town'); town.enterFromGate(); }, 120); });
+    $('btnMapBack').addEventListener('click', () => { playSfx('click'); fadeThrough(() => { goScreen('town'); town.enterFromGate(); }, 120); });
 
     // ── 교역소
     $('exTabs').addEventListener('click', (e) => {
@@ -1484,7 +1677,11 @@
       App.exTab = b.dataset.extab; playSfx('click'); renderExchange();
     });
     $('exchangeWrap').addEventListener('click', onExchangeClick);
-    $('btnExchangeBack').addEventListener('click', () => { playSfx('click'); fadeThrough(() => goScreen('town'), 120); });
+    $('btnExchangeBack').addEventListener('click', () => {
+      playSfx('click');
+      if (App.marketCityId !== 'hanyang') fadeThrough(() => { goScreen('city'); }, 120);
+      else fadeThrough(() => { goScreen('town'); }, 120);
+    });
 
     // 키보드 접근성: 빈 슬롯 카드 Enter
     $('slotGrid').addEventListener('keydown', (e) => {
@@ -1498,7 +1695,6 @@
   //  BOOT / TIMERS
   // ══════════════════════════════════════════════════════════
   buildQuickDock();
-  buildFieldLegend();
   bindEvents();
   updateTitlePill();
   goBoot('title');

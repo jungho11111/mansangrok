@@ -1,6 +1,6 @@
-// 『만상록(萬商錄)』 v0.2 절차형 스프라이트 키트 (sprites.js)
+// 『만상록(萬商錄)』 v0.3 절차형 스프라이트 키트 (sprites.js)
 // 조선 2D 실루엣: 갓·전립·삿갓·삭발(산승)·두건, 장창·방패·각궁·화승총·화포·석장·기력 지팡이·기병·우마차
-// + 산적/산적두목/멧돼지/늑대/흑곰. 전투(battle.js)·필드(field.js)·마을(town.js) 공용.
+// + 산적/산적두목/마적/왜구/멧돼지/늑대/들개/호랑이/흑곰/거대야수. 전투(battle.js)·오픈월드(field.js)·마을(town.js) 공용.
 // 좌표 규약: 발바닥 원점 (0,0), 오른쪽(+x)이 정면. 호출부에서 ctx.scale(dir,1)로 좌우 반전.
 // 정식 스프라이트(spriteUrl)가 준비되면 battle.js의 drawUnit에서 이미지로 바로 교체된다.
 
@@ -175,6 +175,20 @@
       ctx.beginPath(); ctx.arc(-3.6, -43.6, 2.6, 0, TAU); ctx.fill(); ctx.stroke();
       ctx.strokeStyle = '#c5a66e'; ctx.lineWidth = 0.8;
       ctx.beginPath(); ctx.moveTo(-5.8, -44.4); ctx.lineTo(-1.6, -42.6); ctx.stroke();
+    } else if (type === 'fur') {
+      // 초원 마적: 털 테두리 삿갓형 모자 + 귀덮개
+      ctx.fillStyle = '#2a1e15';
+      ctx.beginPath(); ctx.arc(0, -41.6, 4.9, Math.PI * 1.02, Math.PI * 2.02); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(0, -45.2, 9.4, 4.6, 0, 0, TAU);
+      ctx.fillStyle = lg(ctx, -8, -50, 8, -41, H.furCol ? H.furCol[0] : '#8a6a48', H.furCol ? H.furCol[1] : '#4a321f'); ctx.fill();
+      ctx.strokeStyle = OUT; ctx.lineWidth = 1.1; ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(0, -43.0, 9.6, 2.6, 0, 0, TAU);
+      ctx.fillStyle = '#b99a6c'; ctx.fill(); stroke(ctx, OUT, 0.9);
+      ctx.strokeStyle = 'rgba(40,26,12,0.5)'; ctx.lineWidth = 0.7;
+      [-5, -1.5, 2, 5.5].forEach(dx => { ctx.beginPath(); ctx.moveTo(dx, -44.8); ctx.lineTo(dx + 0.8, -41.2); ctx.stroke(); });
+      // 귀덮개
+      ctx.fillStyle = '#6a4c30'; ctx.strokeStyle = OUT; ctx.lineWidth = 0.9;
+      ctx.beginPath(); ctx.moveTo(-4.8, -42.4); ctx.lineTo(-6.2, -35.4); ctx.lineTo(-2.6, -37.2); ctx.closePath(); ctx.fill(); ctx.stroke();
     } else if (type === 'horned') {
       // 산적두목: 검은 철모 + 뿔 장식
       ctx.beginPath(); ctx.ellipse(0, -43.2, 9.4, 2.6, 0, 0, TAU);
@@ -500,6 +514,10 @@
     banditA: { robe: ['#806c53', '#4d3e2e'], sash: '#7a2a22', collar: null, pants: ['#3a3027', '#241e18'], skin: ['#d9b68e', '#a67e58'], hat: 'headband', bandCol: '#c9b98f', weapon: 'club', frontLine: true, boots: '#201710' },
     banditB: { robe: ['#6c5a48', '#44372a'], sash: '#6a4a2a', collar: null, pants: ['#332a22', '#201a15'], skin: ['#d2ae86', '#9c7550'], hat: 'bandana', bandCol: '#8b2f26', weapon: 'saber', frontLine: true, boots: '#201710', beard: '#2a1e15' },
     banditBoss: { robe: ['#6e3b2e', '#3c2019'], sash: '#c5a04a', sashTail: true, collar: null, pants: ['#2e2520', '#1b1613'], skin: ['#d2ae86', '#9c7550'], hat: 'horned', weapon: 'saber', frontLine: true, boots: '#1a130e', beard: '#2a1e15', rag: ['#4a3327', '#2c1e17'], scale: 1.2 },
+    marauderA: { robe: ['#6b5334', '#3a2b1a'], sash: '#8a2f22', sashTail: true, collar: null, pants: ['#33281e', '#1f1712'], skin: ['#d4ad84', '#9c7550'], hat: 'fur', furCol: ['#96744c', '#4f3620'], weapon: 'saber', frontLine: true, boots: '#1c130d', beard: '#2a1e15', scale: 1.06 },
+    marauderB: { robe: ['#5c4a3a', '#30261c'], sash: '#b08a3e', collar: null, pants: ['#2e251d', '#1a1410'], skin: ['#cfa982', '#96714c'], hat: 'fur', furCol: ['#7a5c3c', '#3e2a18'], weapon: 'club', frontLine: true, boots: '#1a120c', rag: ['#4a3a2a', '#2a2018'] },
+    wokouA: { robe: ['#3f5a66', '#22343c'], sash: '#d8cfb8', collar: null, pants: ['#2c2a2a', '#181616'], skin: ['#dcb48c', '#a37b56'], hat: 'bandana', bandCol: '#c9bea0', weapon: 'saber', frontLine: true, boots: '#18110c' },
+    wokouB: { robe: ['#59463a', '#2f241d'], sash: '#9b3f32', collar: null, pants: ['#2b2521', '#181412'], skin: ['#d2ab84', '#9a744f'], hat: 'topknot', weapon: 'saber', frontLine: true, boots: '#18110c', rag: ['#3f4a52', '#232a30'] },
     villagerMan: { robe: ['#d9ceb4', '#a3957a'], sash: '#6f5a3a', collar: '#f2ead8', pants: ['#4a4336', '#2c281f'], skin: SKIN, hat: 'gat', weapon: 'none', frontLine: true },
     villagerWoman: { robe: ['#f0e6cf', '#cdbf9f'], skirt: ['#3f5d82', '#263a55'], skin: SKIN, hat: 'bun', weapon: 'none', collar: '#fbf4e4', sash: '#8a3b2e' }
   };
@@ -671,6 +689,89 @@
     ctx.beginPath(); ctx.moveTo(15.6, -26.4); ctx.lineTo(18.4 + atk * 4, -15.4 - atk * 5); ctx.stroke();
     ctx.strokeStyle = '#3a2b21'; ctx.lineWidth = 6.8;
     ctx.beginPath(); ctx.moveTo(15.6, -26.4); ctx.lineTo(18.4 + atk * 4, -15.4 - atk * 5); ctx.stroke();
+    ctx.restore();
+  }
+
+  // 들개: 회색늑대보다 작고 갈색 털의 야생 개
+  function drawHound(ctx, o) {
+    ctx.save();
+    ctx.scale(0.74, 0.74);
+    drawBeastWolf(ctx, o, { tail: ['#5a4630', '#33271a'], body: ['#8a6c48', '#4e3a26'], back: '#3c2c1b', belly: 'rgba(215,190,150,0.34)', neck: '#7a5e3e', head: ['#96764f', '#57412b'], muzzle: '#7a5e40', ear: '#4a3520', legA: '#5a452e', legB: '#4e3b27', eye: '#e8b040' });
+    ctx.restore();
+  }
+
+  // 호랑이: 늑대 골격에 주황 털 + 검은 줄무늬, 체구 1.5배
+  function drawTiger(ctx, o) {
+    ctx.save();
+    ctx.scale(1.42, 1.42);
+    drawBeastWolf(ctx, o, { tail: ['#c98a3a', '#8a5620'], body: ['#d79a45', '#9a5f24'], back: '#7a4517', belly: 'rgba(248,232,200,0.55)', neck: '#c98a3a', head: ['#e0a54d', '#a06628'], muzzle: '#f0e2c4', ear: '#7a4517', legA: '#b47a30', legB: '#a06a28', eye: '#f5d44a', stripes: true });
+    ctx.restore();
+  }
+
+  // 늑대/들개/호랑이 공용 사족 짐승 드로잉 (palette로 털색 교체)
+  function drawBeastWolf(ctx, o, P) {
+    const ph = o.phase || 0, moving = !!o.moving, atk = o.attackAnim || 0;
+    const st = moving ? Math.sin(ph * 1.25) * 4.2 : 0;
+    const lunge = atk * 3;
+    ctx.save(); ctx.translate(lunge, 0);
+    ctx.lineCap = 'round';
+    // 꼬리(뒤)
+    const sw = Math.sin(ph * 1.6) * 1.6;
+    ctx.strokeStyle = INK; ctx.lineWidth = 5.6;
+    ctx.beginPath(); ctx.moveTo(-12.4, -14.4); ctx.quadraticCurveTo(-19.4, -12.6 + sw, -21.2, -18.4 + sw * 0.7); ctx.stroke();
+    ctx.strokeStyle = P.tail[0]; ctx.lineWidth = 3.4;
+    ctx.beginPath(); ctx.moveTo(-12.4, -14.4); ctx.quadraticCurveTo(-19.4, -12.6 + sw, -21.2, -18.4 + sw * 0.7); ctx.stroke();
+    // 뒷다리
+    const leg = (x0, y0, x1, y1, col, w) => {
+      ctx.strokeStyle = INK; ctx.lineWidth = w + 1.5; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+      ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+    };
+    leg(-7.6, -13.6, -8.4 - st, -1.2, P.legB, 2.8);
+    leg(7.4, -14.2, 7.8 + st, -1.2, P.legA, 2.8);
+    // 몸통
+    ctx.beginPath(); ctx.ellipse(-0.6, -13.8, 13.6, 6.8, -0.02, 0, TAU);
+    ctx.fillStyle = lg(ctx, -4, -21, 2, -7, P.body[0], P.body[1]); ctx.fill(); stroke(ctx, INK, 1.7);
+    // 등 털 능선
+    ctx.fillStyle = P.back;
+    ctx.beginPath(); ctx.moveTo(-11.6, -17.4); ctx.lineTo(-8.4, -20.8); ctx.lineTo(-6.2, -18.4); ctx.lineTo(-3.4, -21.8); ctx.lineTo(-0.6, -19.0); ctx.lineTo(2.4, -21.4); ctx.lineTo(5.4, -18.6); ctx.lineTo(7.6, -16.4); ctx.lineTo(-11.0, -15.8); ctx.closePath(); ctx.fill();
+    // 줄무늬(호랑이)
+    if (P.stripes) {
+      ctx.strokeStyle = 'rgba(26,16,8,0.9)'; ctx.lineWidth = 1.5;
+      [-8.6, -5.4, -2.2, 1.0, 4.2].forEach((sx, i) => {
+        ctx.beginPath(); ctx.moveTo(sx, -19.6 + (i % 2) * 0.8); ctx.quadraticCurveTo(sx + 0.9, -14.4, sx - 0.4, -9.6); ctx.stroke();
+      });
+      ctx.strokeStyle = 'rgba(26,16,8,0.85)'; ctx.lineWidth = 1.3;
+      ctx.beginPath(); ctx.moveTo(13.4, -22.8); ctx.lineTo(15.2, -18.2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(16.4, -22.4); ctx.lineTo(17.6, -19.2); ctx.stroke();
+    }
+    // 배
+    ctx.fillStyle = P.belly;
+    ctx.beginPath(); ctx.ellipse(-0.6, -9.8, 9.6, 2.4, 0, 0, TAU); ctx.fill();
+    // 목 + 머리
+    ctx.beginPath(); ctx.moveTo(8.2, -18.4); ctx.lineTo(11.4, -22.4); ctx.lineTo(16.4, -19.6); ctx.lineTo(13.8, -13.4); ctx.closePath();
+    ctx.fillStyle = P.neck; ctx.fill(); stroke(ctx, INK, 1.3);
+    ctx.beginPath(); ctx.ellipse(14.8, -19.4, 5.4, 4.5, -0.25, 0, TAU);
+    ctx.fillStyle = lg(ctx, 10, -24, 18, -15, P.head[0], P.head[1]); ctx.fill(); stroke(ctx, INK, 1.5);
+    // 주둥이
+    ctx.beginPath(); ctx.moveTo(17.4, -20.2); ctx.lineTo(24.8, -16.6); ctx.lineTo(22.6, -14.2); ctx.lineTo(16.4, -16.0); ctx.closePath();
+    ctx.fillStyle = P.muzzle; ctx.fill(); stroke(ctx, INK, 1.2);
+    // 코끝
+    ctx.fillStyle = '#201a16'; ctx.beginPath(); ctx.arc(24.6, -16.2, 1.25, 0, TAU); ctx.fill();
+    // 귀
+    ctx.fillStyle = P.ear; ctx.strokeStyle = INK; ctx.lineWidth = 1.0;
+    ctx.beginPath(); ctx.moveTo(11.4, -22.4); ctx.lineTo(10.6, -28.8); ctx.lineTo(14.8, -24.4); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(15.6, -23.4); ctx.lineTo(16.6, -28.6); ctx.lineTo(18.8, -22.6); ctx.closePath(); ctx.fill(); ctx.stroke();
+    // 눈
+    ctx.fillStyle = P.eye; ctx.beginPath(); ctx.arc(15.6, -20.4, 1.1, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#1a120c'; ctx.beginPath(); ctx.arc(15.9, -20.4, 0.52, 0, TAU); ctx.fill();
+    // 입 + 이빨
+    ctx.strokeStyle = '#241a12'; ctx.lineWidth = 0.8;
+    ctx.beginPath(); ctx.moveTo(19.2, -15.4); ctx.lineTo(23.0, -15.4); ctx.stroke();
+    ctx.fillStyle = '#f3ead2'; ctx.beginPath(); ctx.moveTo(19.8, -15.4); ctx.lineTo(20.5, -13.2); ctx.lineTo(21.2, -15.4); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(21.8, -15.4); ctx.lineTo(22.5, -13.6); ctx.lineTo(23.2, -15.4); ctx.closePath(); ctx.fill();
+    // 앞다리
+    leg(10.2, -13.8, 11.2 + st * 0.6, -1.2, P.legA, 2.8);
+    leg(5.4, -12.8, 4.4 - st * 0.8, -1.2, P.legB, 2.8);
     ctx.restore();
   }
 
@@ -906,9 +1007,15 @@
       case 'cart': return drawCart(ctx, o);
       case 'bandit': return drawHumanoid(ctx, o.variant ? STYLES.banditB : STYLES.banditA, o);
       case 'banditboss': return drawHumanoid(ctx, STYLES.banditBoss, o);
+      case 'marauder': return drawHumanoid(ctx, o.variant ? STYLES.marauderB : STYLES.marauderA, o);
+      case 'wokou': return drawHumanoid(ctx, o.variant ? STYLES.wokouB : STYLES.wokouA, o);
       case 'boar': return drawBoar(ctx, o);
       case 'wolf': return drawWolf(ctx, o);
+      case 'hound': return drawHound(ctx, o);
+      case 'tiger': return drawTiger(ctx, o);
       case 'bear': return drawBear(ctx, o);
+      case 'beast':
+        ctx.save(); ctx.scale(1.5, 1.5); drawBear(ctx, { ...o, isBeast: true }); ctx.restore(); return;
       default: return drawHumanoid(ctx, STYLES.banditA, o);
     }
   }
