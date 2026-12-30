@@ -27,6 +27,9 @@
       this.floats = [];
       this.rings = [];
       this.zones = [];
+      this.strikes = [];   // v0.6: 다단히트 광역 스킬 예약 타격
+      this.killCount = 0;  // v0.6: 처치 수(EXP·드랍 알림)
+      this.shakeK = 1;     // v0.6: 화면 흔들림 배율
 
       this.packIdx = 0;
       this.running = false;   // 활성 화면일 때만 update
@@ -91,6 +94,8 @@
       this.floats = [];
       this.rings = [];
       this.zones = [];
+      this.strikes = [];
+      this.killCount = 0;
       this.outcome = null;
       this.aimSkill = null;
       this.buffAtkTimer = 0;
@@ -113,6 +118,18 @@
         }, 'enemy', { atk: 1, hp: 1, cannon: 1 }, idx);
         this.units.push(u);
       });
+
+      // v0.6: 캐릭터 생성 스탯 배분 + 장착 장비 보너스를 주인공에게 반영
+      const hs = this.cb.getHeroStats && this.cb.getHeroStats();
+      if (hs) {
+        const hero = this.units.find(u => u.id === 'hero');
+        if (hero) {
+          hero.maxHp += (hs.hp || 0); hero.hp = hero.maxHp;
+          hero.atk += (hs.atk || 0);
+          hero.def += (hs.def || 0);
+          hero.maxMp += (hs.mp || 0); hero.mp = hero.maxMp;
+        }
+      }
 
       this.selectedIds = new Set(['hero']);
       this.running = true;
@@ -392,6 +409,33 @@
         this.floats.push({ x: hero.x, y: hero.y - 46, text: '일제 사격! 공격 속도 ↑', color: '#f8d888', life: 1.3, maxLife: 1.3 });
         this.cb.sfx && this.cb.sfx('horn');
         this.cb.onCutin && this.cb.onCutin('rally');
+        // v0.6: 장수 화살비 — 3파도 다단히트 화살 폭우 + 미세 화면 흔들림 + 연속 붓 데미지
+        const mult = this.getUpgradeMultipliers();
+        for (let w = 0; w < 3; w++) {
+          this.strikes.push({
+            t: 0.12 + w * 0.26,
+            fn: () => {
+              this.shake = Math.min(11, this.shake + 3.4);
+              const foes = this.units.filter(u => u.team === 'enemy' && u.hp > 0);
+              if (!foes.length) return;
+              // 적이 몰린 중심으로 화살이 쏟아진다
+              let cx = 0, cy = 0; foes.forEach(e => { cx += e.x; cy += e.y; }); cx /= foes.length; cy /= foes.length;
+              this.zones.push({ x: cx, y: cy, r: 96, color: 'rgba(246,206,120,0.10)', stroke: 'rgba(246,206,120,0.55)', life: 0.55, maxLife: 0.55 });
+              const shots = Math.min(foes.length, 7);
+              for (let k = 0; k < shots; k++) {
+                const e = foes[(k + w * 3) % foes.length];
+                this.projectiles.push({
+                  kind: 'arrow', team: 'ally',
+                  sx: e.x + (Math.random() - 0.5) * 46, sy: e.y - 240,
+                  tx: e.x + (Math.random() - 0.5) * 10, ty: e.y - 12,
+                  t: -(k * 0.035 + Math.random() * 0.04), dur: 0.30,
+                  dmg: Math.round(30 * mult.atk), targetId: e.id
+                });
+              }
+              this.cb.sfx && this.cb.sfx('bow');
+            }
+          });
+        }
       }
       this.emitState();
     }
@@ -402,56 +446,83 @@
       const mult = this.getUpgradeMultipliers();
 
       if (skillId === 'barrage') {
+        // v0.6: 화염 폭격 — 3파도 다단히트 포탄 세례 + 얼음 파편·불꽃 파티클 + 화면 흔들림 + 연쇄 붓 데미지
         const origin = this.units.find(u => u.role === 'cannon' && u.hp > 0) || this.units.find(u => u.team === 'ally' && u.hp > 0);
         const sx = origin ? origin.x : 180;
         const sy = origin ? origin.y - 12 : 420;
-        this.zones.push({ x, y, r: 95, color: 'rgba(87,199,223,0.32)', stroke: '#57c7df', life: 0.95, maxLife: 0.95 });
-        for (let i = 0; i < 5; i++) {
-          const ang = (Math.PI * 2 * i) / 5;
-          const dist = i === 0 ? 0 : 28 + Math.random() * 26;
-          this.projectiles.push({
-            kind: 'cannon', team: 'ally', sx, sy,
-            tx: x + Math.cos(ang) * dist, ty: y + Math.sin(ang) * dist * 0.65,
-            t: -i * 0.12, dur: 0.68,
-            dmg: Math.round(78 * mult.cannon), splash: 66
+        this.zones.push({ x, y, r: 100, color: 'rgba(232,140,70,0.20)', stroke: '#f0a056', life: 1.7, maxLife: 1.7 });
+        this.zones.push({ x, y, r: 74, color: 'rgba(110,200,232,0.12)', stroke: 'rgba(120,214,240,0.75)', life: 1.5, maxLife: 1.5 });
+        this.shake = Math.min(12, this.shake + 5.5);
+        for (let w = 0; w < 3; w++) {
+          this.strikes.push({
+            t: 0.04 + w * 0.26,
+            fn: () => {
+              this.shake = Math.min(13, this.shake + 3.2);
+              const n = w === 2 ? 7 : 5;
+              for (let i = 0; i < n; i++) {
+                const ang = (Math.PI * 2 * i) / n + w * 0.5;
+                const dist = i === 0 ? 0 : 22 + Math.random() * 44;
+                this.projectiles.push({
+                  kind: 'cannon', team: 'ally', sx, sy,
+                  tx: x + Math.cos(ang) * dist, ty: y + Math.sin(ang) * dist * 0.62,
+                  t: -i * 0.045, dur: 0.36 + w * 0.03,
+                  dmg: Math.round((w === 2 ? 66 : 40) * mult.cannon), splash: w === 2 ? 78 : 58, element: w === 1 ? 'ice' : 'fire'
+                });
+              }
+              if (w === 0) { this.cb.sfx && this.cb.sfx('cannon'); this.cb.onCutin && this.cb.onCutin('barrage'); }
+            }
           });
         }
-        this.cb.sfx && this.cb.sfx('cannon');
-        this.cb.onCutin && this.cb.onCutin('barrage');
       }
 
       if (skillId === 'heal') {
-        this.zones.push({ x, y, r: 108, color: 'rgba(114,207,145,0.28)', stroke: '#72cf91', life: 1.4, maxLife: 1.4 });
-        this.units.filter(u => u.team === 'ally' && u.hp > 0).forEach(u => {
+        this.zones.push({ x, y, r: 108, color: 'rgba(114,207,145,0.28)', stroke: '#72cf91', life: 1.5, maxLife: 1.5 });
+        this.units.filter(u => u.team === 'ally' && u.hp > 0).forEach((u, i) => {
           if (Math.hypot(u.x - x, u.y - y) <= 118) {
             const amt = Math.round(u.maxHp * 0.36);
             u.hp = Math.min(u.maxHp, u.hp + amt);
-            this.floats.push({ x: u.x, y: u.y - 34, text: `+${amt}`, num: amt, plus: true, style: 1, color: '#7ff0a4', life: 1.0, maxLife: 1.0 });
-            this.rings.push({ x: u.x, y: u.y, r: 6, maxR: 26, color: '#7ff0a4', life: 0.5, maxLife: 0.5 });
+            this.floats.push({ x: u.x, y: u.y - 34, text: `+${amt}`, num: amt, plus: true, style: 1, color: '#7ff0a4', life: 1.0, maxLife: 1.0, delay: i * 0.05 });
+            this.rings.push({ x: u.x, y: u.y, r: 6, maxR: 30, color: '#7ff0a4', life: 0.6, maxLife: 0.6 });
+            this.rings.push({ x: u.x, y: u.y, r: 4, maxR: 20, color: '#c8ffd8', life: 0.45, maxLife: 0.45 });
+            for (let k = 0; k < 5; k++) {
+              const a = Math.random() * Math.PI * 2;
+              this.particles.push({ x: u.x + Math.cos(a) * 10, y: u.y - 8 - Math.random() * 10, vx: Math.cos(a) * 14, vy: -26 - Math.random() * 16, r: 1.8 + Math.random() * 1.6, color: k % 2 ? 'rgba(150,240,170,0.9)' : 'rgba(232,255,210,0.85)', life: 0.6, maxLife: 0.6 });
+            }
           }
         });
+        this.shake = Math.min(6, this.shake + 1.4);
         this.cb.sfx && this.cb.sfx('heal');
         this.cb.onCutin && this.cb.onCutin('heal');
       }
 
       if (skillId === 'mpheal') {
-        this.zones.push({ x, y, r: 110, color: 'rgba(90,190,255,0.25)', stroke: '#6fd0ff', life: 1.3, maxLife: 1.3 });
-        this.units.filter(u => u.team === 'ally' && u.hp > 0).forEach(u => {
-          if (Math.hypot(u.x - x, u.y - y) <= 120) {
-            const add = Math.round(52 * mult.mp);
-            const before = u.mp;
-            u.mp = Math.min(u.maxMp, u.mp + add);
-            const got = Math.round(u.mp - before);
-            if (u.maxMp > 0 && got > 0) {
-              this.floats.push({ x: u.x, y: u.y - 42, text: `기력 +${got}`, color: '#8ee0ff', life: 1.05, maxLife: 1.05, small: true });
-              for (let k = 0; k < 3; k++) {
-                this.particles.push({ x: u.x + (Math.random() - 0.5) * 14, y: u.y - 12 - Math.random() * 16, vx: 0, vy: -22, r: 1.6, color: 'rgba(150,225,255,0.85)', life: 0.55, maxLife: 0.55 });
-              }
+        // v0.6: 기력 파동 — 3중 확산 파도 링 + 상승하는 수기 파티클 + 연쇄 기력 회복
+        this.zones.push({ x, y, r: 110, color: 'rgba(90,190,255,0.25)', stroke: '#6fd0ff', life: 1.5, maxLife: 1.5 });
+        for (let w = 0; w < 3; w++) {
+          this.strikes.push({
+            t: 0.03 + w * 0.22,
+            fn: () => {
+              this.shake = Math.min(8, this.shake + 1.8);
+              this.rings.push({ x, y, r: 18, maxR: 120 + w * 12, color: 'rgba(111,208,255,0.85)', life: 0.75, maxLife: 0.75, aura: true });
+              this.rings.push({ x, y, r: 8, maxR: 78, color: 'rgba(180,236,255,0.8)', life: 0.55, maxLife: 0.55 });
+              this.units.filter(u => u.team === 'ally' && u.hp > 0).forEach((u, i) => {
+                if (Math.hypot(u.x - x, u.y - y) > 120) return;
+                const add = Math.round(18 * mult.mp);
+                const before = u.mp;
+                u.mp = Math.min(u.maxMp, u.mp + add);
+                const got = Math.round(u.mp - before);
+                if (u.maxMp > 0 && got > 0) {
+                  this.floats.push({ x: u.x + (Math.random() - 0.5) * 8, y: u.y - 42, text: `기력 +${got}`, color: '#8ee0ff', life: 0.95, maxLife: 0.95, small: true, delay: i * 0.04 });
+                  for (let k = 0; k < 4; k++) {
+                    this.particles.push({ x: u.x + (Math.random() - 0.5) * 16, y: u.y - 8 - Math.random() * 18, vx: (Math.random() - 0.5) * 22, vy: -34 - Math.random() * 22, r: 1.4 + Math.random() * 1.4, color: k % 2 ? 'rgba(150,225,255,0.9)' : 'rgba(214,244,255,0.85)', life: 0.55, maxLife: 0.55 });
+                  }
+                }
+                this.rings.push({ x: u.x, y: u.y, r: 5, maxR: 26, color: '#6fd0ff', life: 0.5, maxLife: 0.5 });
+              });
+              if (w === 0) this.cb.sfx && this.cb.sfx('focus');
             }
-            this.rings.push({ x: u.x, y: u.y, r: 5, maxR: 24, color: '#6fd0ff', life: 0.5, maxLife: 0.5 });
-          }
-        });
-        this.cb.sfx && this.cb.sfx('focus');
+          });
+        }
         this.cb.onCutin && this.cb.onCutin('mpheal');
       }
       this.emitState();
@@ -479,6 +550,13 @@
       Object.keys(this.skillCd).forEach(k => {
         if (this.skillCd[k] > 0) this.skillCd[k] = Math.max(0, this.skillCd[k] - dt);
       });
+
+      // v0.6: 예약된 다단히트 타격
+      for (let i = this.strikes.length - 1; i >= 0; i--) {
+        const s = this.strikes[i];
+        s.t -= dt;
+        if (s.t <= 0) { this.strikes.splice(i, 1); try { s.fn(); } catch (e) { /* ignore */ } }
+      }
 
       for (const m of this.motes) {
         m.x += m.vx * dt; m.y += m.vy * dt;
@@ -680,7 +758,9 @@
         if (z.life <= 0) this.zones.splice(i, 1);
       }
       for (let i = this.floats.length - 1; i >= 0; i--) {
-        const f = this.floats[i]; f.life -= dt; f.y -= 24 * dt;
+        const f = this.floats[i];
+        if (f.delay > 0) { f.delay -= dt; continue; }
+        f.life -= dt; f.y -= (f.exp ? 30 : 24) * dt;
         if (f.life <= 0) this.floats.splice(i, 1);
       }
 
@@ -772,51 +852,84 @@
 
     onProjectileHit(p) {
       if (p.kind === 'cannon') {
-        this.shake = Math.min(12, this.shake + 5);
-        this.rings.push({ x: p.tx, y: p.ty, r: 6, maxR: p.splash || 50, color: '#e6a053', life: 0.42, maxLife: 0.42 });
-        for (let i = 0; i < 12; i++) {
+        const ice = p.element === 'ice';
+        this.shake = Math.min(14, this.shake + ((p.splash || 50) >= 70 ? 7 : 4.4));
+        this.rings.push({ x: p.tx, y: p.ty, r: 6, maxR: p.splash || 50, color: ice ? '#8fdcf2' : '#e6a053', life: 0.45, maxLife: 0.45 });
+        this.rings.push({ x: p.tx, y: p.ty, r: 3, maxR: (p.splash || 50) * 0.6, color: ice ? 'rgba(200,244,255,0.9)' : 'rgba(255,220,150,0.9)', life: 0.32, maxLife: 0.32 });
+        const cnt = p.splash >= 70 ? 22 : 15;
+        for (let i = 0; i < cnt; i++) {
           const ang = Math.random() * Math.PI * 2;
-          const spd = 25 + Math.random() * 80;
+          const spd = 30 + Math.random() * 105;
+          let col;
+          if (ice) col = i < 8 ? 'rgba(150,226,250,0.92)' : (i < 14 ? 'rgba(226,246,255,0.9)' : 'rgba(90,140,170,0.7)');
+          else col = i < 6 ? 'rgba(250,160,70,0.95)' : (i < 11 ? 'rgba(255,222,140,0.9)' : (i < 16 ? 'rgba(72,62,54,0.72)' : 'rgba(165,134,92,0.8)'));
           this.particles.push({
-            x: p.tx, y: p.ty - 4, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd * 0.55 - 45, grav: 160,
-            r: 3 + Math.random() * 5,
-            color: i < 4 ? 'rgba(240,145,62,0.9)' : (i < 8 ? 'rgba(72,62,54,0.72)' : 'rgba(165,134,92,0.8)'),
-            life: 0.55, maxLife: 0.55
+            x: p.tx, y: p.ty - 4, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd * 0.55 - 48, grav: 170,
+            r: 2.2 + Math.random() * (ice ? 3.4 : 4.6),
+            color: col, life: 0.5 + Math.random() * 0.25, maxLife: 0.7
           });
         }
+        // 기둥처럼 치솟는 불꽃/서리
+        this.particles.push({ x: p.tx, y: p.ty - 8, vx: 0, vy: -70, r: ice ? 9 : 11, color: ice ? 'rgba(220,246,255,0.35)' : 'rgba(255,210,130,0.38)', life: 0.3, maxLife: 0.3 });
         const foeTeam = p.team === 'ally' ? 'enemy' : 'ally';
+        let hitIdx = 0;
         this.units.forEach(u => {
           if (u.hp > 0 && u.team === foeTeam && Math.hypot(u.x - p.tx, u.y - p.ty) <= (p.splash || 50)) {
-            this.applyDamage(u, p.dmg, p.team);
+            this.applyDamage(u, p.dmg, p.team, hitIdx * 0.035);
+            hitIdx++;
           }
         });
       } else {
         const t = this.units.find(u => u.id === p.targetId && u.hp > 0);
-        if (t) this.applyDamage(t, p.dmg, p.team);
+        if (t) {
+          this.applyDamage(t, p.dmg, p.team);
+          if (p.kind === 'arrow') {
+            for (let k = 0; k < 3; k++) {
+              this.particles.push({ x: t.x + (Math.random() - 0.5) * 10, y: t.y - 8 - Math.random() * 10, vx: (Math.random() - 0.5) * 26, vy: -18 - Math.random() * 16, grav: 60, r: 2 + Math.random() * 2.2, color: 'rgba(196,170,128,0.6)', life: 0.4, maxLife: 0.4 });
+            }
+          }
+        }
       }
     }
 
-    applyDamage(target, rawDmg, attackerTeam) {
+    applyDamage(target, rawDmg, attackerTeam, delay) {
       const dmg = Math.max(4, Math.round((rawDmg - target.def * 0.45) * (0.9 + Math.random() * 0.2)));
       target.hp = Math.max(0, target.hp - dmg);
       target.hitFlash = 1;
       target.lungeX += (attackerTeam === 'ally' ? 5 : -5);
       const isCrit = dmg >= rawDmg * 1.04;
       this.floats.push({
-        x: target.x + (Math.random() - 0.5) * 14,
-        y: target.y - 34,
+        x: target.x + (Math.random() - 0.5) * 16,
+        y: target.y - 34 - (delay || 0) * 30,
         text: isCrit ? `${dmg}!` : `${dmg}`,
         num: dmg, style: isCrit ? 2 : 0, crit: isCrit,
         color: target.team === 'enemy' ? (isCrit ? '#ffd978' : '#fff1d2') : '#ff9482',
-        life: 0.78, maxLife: 0.78, big: isCrit
+        life: 0.78, maxLife: 0.78, big: isCrit, delay: delay || 0
       });
       if (target.hp <= 0) {
+        const wasEnemy = target.team === 'enemy';
         for (let k = 0; k < 5; k++) {
           this.particles.push({
             x: target.x + (Math.random() - 0.5) * 12, y: target.y - 8 - Math.random() * 14,
             vx: (Math.random() - 0.5) * 34, vy: -18 - Math.random() * 20, grav: 60,
             r: 2.5 + Math.random() * 3, color: 'rgba(170,140,100,0.7)', life: 0.5, maxLife: 0.5
           });
+        }
+        if (wasEnemy && attackerTeam === 'ally') {
+          // v0.6: 보라색 떠오르는 +EXP + 실시간 아이템 드랍 알림
+          this.killCount++;
+          const stage = window.MSR_DATA.monsterPacks[this.packIdx] || window.MSR_DATA.monsterPacks[0];
+          const xpGain = Math.max(8, Math.round((stage.xp || 60) / Math.max(1, stage.enemies.length)));
+          this.floats.push({
+            x: target.x, y: target.y - 50, text: `+${xpGain} EXP`, exp: true, color: '#d4b0ff',
+            life: 1.15, maxLife: 1.15, big: true, delay: 0.12
+          });
+          const junk = stage.junk || [];
+          if (junk.length && (this.killCount === 1 || Math.random() < 0.6)) {
+            const j = junk[(this.killCount - 1) % junk.length];
+            const jd = (window.MSR_DATA.junkItems.find(x => x.id === j.id) || { name: j.id });
+            this.cb.onDrop && this.cb.onDrop({ itemId: j.id, name: jd.name, qty: 1 });
+          }
         }
       }
     }
@@ -971,6 +1084,7 @@
       // 9) 브러시 데미지/치유 숫자 (Ahri-Studio n0/n1/n2 0~9 붓글씨 PNG) + 일반 텍스트
       const ART = window.MSR_ART;
       for (const f of this.floats) {
+        if (f.delay > 0) continue;
         const a = Math.max(0, Math.min(1, f.life / f.maxLife * 1.4));
         ctx.save();
         ctx.globalAlpha = a;
@@ -1001,14 +1115,16 @@
             dx += it.w * pop + 1.2;
           }
         } else {
-          const size = f.small ? 10.5 : (f.big ? 16 : 13);
-          ctx.font = `700 ${size}px ${FONT}`;
+          const size = f.exp ? 15 : (f.small ? 10.5 : (f.big ? 16 : 13));
+          ctx.font = `${f.exp ? 900 : 700} ${size}px ${FONT}`;
           ctx.textAlign = 'center';
-          ctx.lineWidth = f.small ? 2.6 : 3.4;
-          ctx.strokeStyle = 'rgba(20,14,9,0.9)';
+          ctx.lineWidth = f.small ? 2.6 : 3.6;
+          ctx.strokeStyle = f.exp ? 'rgba(34,16,56,0.92)' : 'rgba(20,14,9,0.9)';
           ctx.strokeText(f.text, f.x, f.y);
+          if (f.exp) { ctx.shadowColor = 'rgba(190,128,255,0.9)'; ctx.shadowBlur = 8; }
           ctx.fillStyle = f.color;
           ctx.fillText(f.text, f.x, f.y);
+          ctx.shadowBlur = 0;
         }
         ctx.restore();
       }
@@ -1039,13 +1155,27 @@
         const ry = u.role === 'cart' ? 11 : (u.role === 'beast' ? 12 : (big ? 9 : 6.4));
         if (window.MSR_Sprite && window.MSR_Sprite.softShadow) window.MSR_Sprite.softShadow(ctx, 0, 1.8, rx * 1.08, ry * 1.08, 0.58);
         else { ctx.fillStyle = 'rgba(22,16,9,0.42)'; ctx.beginPath(); ctx.ellipse(0, 1.6, rx * 0.86, ry * 0.9, 0, 0, Math.PI * 2); ctx.fill(); }
-        ctx.strokeStyle = selected ? '#7df2ff' : (u.team === 'ally' ? 'rgba(92,226,120,0.92)' : 'rgba(224,82,68,0.72)');
-        ctx.lineWidth = selected ? 2.8 : 1.8;
+        // v0.6: 선택 유닛 노란 사거리/선택 링
+        if (selected) {
+          const rr = Math.max(u.range || 50, 66);
+          ctx.save();
+          ctx.fillStyle = 'rgba(255,212,90,0.07)';
+          ctx.strokeStyle = 'rgba(255,212,90,0.62)';
+          ctx.lineWidth = 1.8; ctx.setLineDash([7, 6]); ctx.lineDashOffset = -this.time * 16;
+          ctx.beginPath(); ctx.ellipse(0, 1.4, rr, rr * 0.58, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.restore();
+        }
+        ctx.strokeStyle = selected ? '#ffd45a' : (u.team === 'ally' ? 'rgba(92,226,120,0.92)' : 'rgba(224,82,68,0.72)');
+        ctx.lineWidth = selected ? 3 : 1.8;
         ctx.beginPath(); ctx.ellipse(0, 1.4, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
         if (selected) {
-          ctx.strokeStyle = 'rgba(125,242,255,0.35)';
-          ctx.lineWidth = 5;
+          ctx.strokeStyle = 'rgba(255,212,90,0.4)';
+          ctx.lineWidth = 5.5;
           ctx.beginPath(); ctx.ellipse(0, 1.4, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = 'rgba(255,232,150,0.85)';
+          ctx.lineWidth = 1.6; ctx.setLineDash([4, 4]); ctx.lineDashOffset = this.time * 20;
+          ctx.beginPath(); ctx.ellipse(0, 1.4, rx + 6, ry + 3, 0, 0, Math.PI * 2); ctx.stroke();
+          ctx.setLineDash([]);
         }
       }
 
@@ -1148,6 +1278,7 @@
     emitState() {
       if (!this.cb.onState) return;
       const stage = window.MSR_DATA.monsterPacks[this.packIdx];
+      const selUnit = this.units.find(u => u.team === 'ally' && this.selectedIds.has(u.id)) || null;
       this.cb.onState({
         packIdx: this.packIdx,
         packTitle: `${stage.name} · ${stage.foe} Lv.${stage.lv}`,
@@ -1160,9 +1291,15 @@
         orderMode: this.orderMode,
         aimSkill: this.aimSkill,
         selectedIds: Array.from(this.selectedIds),
+        selected: selUnit ? {
+          id: selUnit.id, role: selUnit.role, name: selUnit.label || selUnit.name,
+          hp: Math.round(selUnit.hp), maxHp: selUnit.maxHp, mp: Math.round(selUnit.mp), maxMp: selUnit.maxMp,
+          atk: selUnit.atk, def: selUnit.def, count: this.selectedIds.size
+        } : null,
         skillCd: { ...this.skillCd },
         units: this.units.filter(u => u.team === 'ally').map(u => ({
-          id: u.id, role: u.role, label: u.label, hp: u.hp, maxHp: u.maxHp, mp: Math.round(u.mp), maxMp: u.maxMp
+          id: u.id, role: u.role, label: u.label, hp: u.hp, maxHp: u.maxHp, mp: Math.round(u.mp), maxMp: u.maxMp,
+          atk: u.atk, def: u.def
         }))
       });
     }

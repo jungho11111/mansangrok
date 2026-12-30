@@ -12,9 +12,13 @@
   //  SFX (Web Audio 합성 — 외부 파일 없음)
   // ══════════════════════════════════════════════════════════
   let audioCtx = null;
+  // v0.6: 첫 터치에 '딱' 소리가 나지 않도록 기본은 소리 꺼짐(무음) — 상단 바 [소리] 버튼을 눌러야 AudioContext를 만든다
   const meta = (() => {
-    try { return Object.assign({ server: null, lastSlot: null, muted: false }, JSON.parse(localStorage.getItem('ms_v02_meta')) || {}); }
-    catch (e) { return { server: null, lastSlot: null, muted: false }; }
+    let m = { server: null, lastSlot: null, muted: true, soundVer: 'v06' };
+    try { m = Object.assign(m, JSON.parse(localStorage.getItem('ms_v02_meta')) || {}); }
+    catch (e) { /* ignore */ }
+    if (m.soundVer !== 'v06') { m.muted = true; m.soundVer = 'v06'; }
+    return m;
   })();
   function saveMeta() { try { localStorage.setItem('ms_v02_meta', JSON.stringify(meta)); } catch (e) { /* ignore */ } }
 
@@ -141,11 +145,15 @@
   }
   function deleteSlot(srv, i) { try { localStorage.removeItem(slotKey(srv, i)); } catch (e) { /* ignore */ } }
 
-  function newCharacter(nation, nick, appearance) {
-    const ap = appearance || appearanceList(nation)[0];
+  // ══════════════════════════════════════════════════════════
+  //  v0.6 캐릭터 생성 데이터 (4개국 × 남/녀 8인 · 스탯 배분 · 장비/가방)
+  // ══════════════════════════════════════════════════════════
+  function newCharacter(charDef, nick, alloc) {
     return {
-      v: 3, nick, nation,
-      appearance: ap.id, appearanceName: ap.name,
+      v: 4, nick,
+      charId: charDef.id, nation: charDef.nation, nationName: charDef.nationName, sex: charDef.sex,
+      appearance: charDef.id, appearanceName: charDef.name,
+      alloc: { str: alloc.str || 0, agi: alloc.agi || 0, vit: alloc.vit || 0, int: alloc.int || 0 },
       generals: {}, title: '',
       quest: { stage: 1, walkPx: 0, q3Bought: 0, q3Sold: 0, completed: [], tutSeen: [] },
       createdAt: Date.now(),
@@ -155,6 +163,7 @@
       avgCost: { hongsam: 11800, herbs: 1400 },
       upgrades: {}, hires: {},
       junk: {}, materials: {},
+      bag: { trainer_weapon: 1 }, equip: {},
       gather: { date: todayKST(), used: 0, active: null },
       listings: [],
       packIdx: 0,
@@ -162,19 +171,59 @@
     };
   }
 
-  // ── v0.5: 국적별 캐릭터 외형 프리셋 (portrait_frame 안에 실제 초상화) ──
-  function appearanceList(nation) {
-    const A = D.appearances || {};
-    return A[nation] || A.joseon || [{ id: 'joseon_merchant', name: '한양 상단주', tag: '균형 · 상재', portrait: 'hero_joseon' }];
+  function charDefOf(c) {
+    const list = D.createChars || [];
+    if (!c) return list[0];
+    if (c.charId) { const d = list.find(x => x.id === c.charId); if (d) return d; }
+    const legacy = {
+      joseon_merchant: 'joseon_m', joseon_archer: 'joseon_m', joseon_spear: 'joseon_m',
+      ming_leader: 'ming_m', ming_cannon: 'ming_m', ming_shield: 'ming_m',
+      japan_merchant: 'japan_m', japan_gunner: 'japan_m', japan_cavalry: 'japan_m',
+      india_merchant: 'india_m', india_monk: 'india_m', india_mpmonk: 'india_m'
+    };
+    const id = legacy[c.appearance] || ((c.nation || 'joseon') + '_m');
+    return list.find(x => x.id === id) || list[0];
   }
   function appearanceOf(c) {
-    if (!c) return appearanceList('joseon')[0];
-    const list = appearanceList(c.nation);
-    return list.find(a => a.id === c.appearance) || list[0];
+    const d = charDefOf(c);
+    return { id: d.id, name: d.name, tag: `${d.nationName} · ${d.sex}`, portrait: d.portrait, def: d };
   }
   function appearancePortrait(c) {
-    const ap = appearanceOf(c);
-    return window.MSR_ART.portraitPath(ap.portrait || window.MSR_ART.NATION_HERO[(c && c.nation) || 'joseon'] || 'hero_joseon');
+    const d = charDefOf(c);
+    return window.MSR_ART.portraitPath((d && d.portrait) || 'hero_joseon');
+  }
+
+  // ── v0.6 스탯 배분 + 장착 장비 → 주인공 보너스 ─────────────────
+  function heroBonus(ch) {
+    const a = (ch && ch.alloc) || {};
+    const b = { hp: (a.vit || 0) * 6, mp: (a.int || 0) * 3, atk: Math.round((a.str || 0) * 1.5), def: Math.round((a.agi || 0) * 0.4) };
+    if (ch && ch.equip) {
+      Object.keys(ch.equip).forEach(slot => {
+        const it = D.items && D.items[ch.equip[slot]];
+        if (it) { b.hp += it.hp || 0; b.mp += it.mp || 0; b.atk += it.atk || 0; b.def += it.def || 0; }
+      });
+    }
+    return b;
+  }
+  function heroTotals(ch) {
+    const b = heroBonus(ch);
+    return { hp: 340 + b.hp, mp: 100 + b.mp, atk: 30 + b.atk, def: 12 + b.def };
+  }
+  function itemIconPath(id) {
+    if (D.items && D.items[id] && D.items[id].icon) return D.items[id].icon;
+    if (window.MSR_ART && window.MSR_ART.GOOD_IDS.includes(id)) return `assets/art/goods/${id}.png`;
+    if (window.MSR_ART && window.MSR_ART.JUNK_ICON[id]) return `assets/ui/${window.MSR_ART.JUNK_ICON[id]}.png`;
+    if (window.MSR_ART && window.MSR_ART.MAT_ICON[id]) return `assets/ui/${window.MSR_ART.MAT_ICON[id]}.png`;
+    return 'assets/ui/merit.png';
+  }
+  function weightOf(ch) {
+    let w = 0;
+    Object.keys(ch.equip || {}).forEach(slot => { const it = D.items[ch.equip[slot]]; if (it) w += it.weight || 0; });
+    Object.keys(ch.bag || {}).forEach(id => { const it = D.items[id]; if (it && ch.bag[id] > 0) w += (it.weight || 0) * ch.bag[id]; });
+    Object.keys(ch.inventory || {}).forEach(id => { w += (ch.inventory[id] || 0) * 1; });
+    Object.keys(ch.materials || {}).forEach(id => { w += (ch.materials[id] || 0) * 1; });
+    Object.keys(ch.junk || {}).forEach(id => { w += (ch.junk[id] || 0) * 1; });
+    return Math.round(w);
   }
 
   // ══════════════════════════════════════════════════════════
@@ -191,7 +240,11 @@
     prices: {}, history: {},
     sheet: { kind: null, innTab: 'squad', innNation: 'joseon', gJob: 'herb', gZone: 'z1' },
     confirmDelete: -1,
-    creatingSlot: -1, creatingNation: 'joseon', creatingAppearance: 'joseon_merchant',
+    creatingSlot: -1, creatingCharId: 'joseon_m', creatingAlloc: { str: 0, agi: 0, vit: 0, int: 0 }, creatingBonus: 8,
+    selSlot: -1, deleteConfirm: -1,
+    gear: { open: false, sel: null },
+    chatTab: 'general', chatIdx: { general: 0, guild: 0, party: 0 },
+    mapWalk: null,
     questAuto: null,
     selectedCityId: 'hanyang',
     marketCityId: 'hanyang',
@@ -254,8 +307,15 @@
     onEncounter: (packIdx) => { fadeThrough(() => startBattle(packIdx)); },
     onCityArrive: (cityId) => { fadeThrough(() => handleCityArrive(cityId), 170); },
     onZone: (zone) => { const z = $('fieldZoneName'); if (z) z.textContent = zone; },
-    onManual: () => cancelQuestAuto(),
-    autoTravel: () => !!App.questAuto,
+    onManual: () => { cancelQuestAuto(); App.mapWalk = null; },
+    onGather: (name) => {
+      if (!App.ch) return;
+      App.ch.materials = App.ch.materials || {};
+      App.ch.materials.wild_herb = (App.ch.materials.wild_herb || 0) + 1;
+      saveCh(); updateHud();
+      toast(`${name}를 채집했습니다 (+1 산약초)`);
+    },
+    autoTravel: () => !!App.questAuto || !!App.mapWalk,
     getCityId: () => (App.ch ? App.ch.cityId : 'hanyang'),
     sfx: playSfx
   });
@@ -264,6 +324,8 @@
     toast,
     getUpgrades: () => (App.ch ? App.ch.upgrades : {}),
     getLevel: () => (App.ch ? App.ch.level : 1),
+    getHeroStats: () => (App.ch ? heroBonus(App.ch) : null),
+    onDrop: (d) => showDrop(d),
     onOutcome: (res, packIdx) => handleBattleOutcome(res, packIdx),
     onState: (snap) => updateBattleHud(snap),
     onCutin: (skillId) => showCutin(skillId)
@@ -300,143 +362,175 @@
     $('bootLayer').classList.remove('is-hidden');
     $('appShell').hidden = true;
     document.querySelectorAll('.boot-screen').forEach(s => s.classList.toggle('is-active', s.dataset.boot === view));
-    if (view === 'title') updateTitlePill();
-    if (view === 'server') renderServers();
+    if (view === 'title') { renderServers(); updateTitleFsBtn(); updateTitlePill(); }
     if (view === 'chars') {
       const srv = D.servers.find(s => s.id === meta.server) || D.servers[0];
-      $('charsServerName').textContent = srv.name;
-      App.confirmDelete = -1;
+      $('charsServerName').textContent = `${srv.name} 서버`;
+      App.deleteConfirm = -1;
+      hideSlotConfirm();
+      // 기본 선택: 지난 슬롯 → 첫 빈 슬롯 → 0
+      if (App.selSlot < 0 || App.selSlot > 2) App.selSlot = -1;
+      if (App.selSlot < 0) {
+        if (meta.lastSlot != null && loadSlot(meta.server, meta.lastSlot)) App.selSlot = meta.lastSlot;
+        else {
+          let firstEmpty = -1;
+          for (let i = 0; i < 3; i++) if (!loadSlot(meta.server, i)) { firstEmpty = i; break; }
+          App.selSlot = firstEmpty >= 0 ? firstEmpty : 0;
+        }
+      }
       renderSlots();
     }
+    if (view === 'create') renderCreateScreen();
   }
 
   function updateTitlePill() {
-    const pill = $('titleServerPill'), txt = $('titleServerText');
-    if (meta.server) {
-      const s = D.servers.find(x => x.id === meta.server);
-      pill.classList.add('is-set');
-      txt.textContent = `● ${s ? s.name : meta.server}`;
-    } else {
-      pill.classList.remove('is-set');
-      txt.textContent = '최초: 서버를 선택해 주세요';
-    }
+    const s = D.servers.find(x => x.id === meta.server) || D.servers[0];
+    const foot = document.querySelector('.ts-foot');
+    if (foot) foot.textContent = `© 만상록 · ${s.name} 서버 (${s.status}) · 조선·명·일본·인도 거상 오픈월드`;
   }
 
-  const SERVER_SEAL = { hanyang: '朝', bukgyeong: '明', osaka: '日', goa: '印' };
+  function updateTitleFsBtn() {
+    const b = $('btnTitleFs'); if (!b) return;
+    b.textContent = '전체화면';
+    b.classList.toggle('is-active', isFullscreen());
+  }
+
+  // ── 타이틀 + 서버 선택 (통합 화면 · 좌 55% 일러스트 / 우 45% 로고·서버 목록·버튼) ──
   function renderServers() {
-    $('serverList').innerHTML = D.servers.map(s => `
-      <button type="button" class="server-card ${s.open ? 'is-open' : 'is-locked'}" data-srv="${s.id}" ${s.open ? '' : 'disabled'}>
-        <span class="server-seal">${SERVER_SEAL[s.id] || s.name.slice(0, 1)}</span>
-        <span class="server-info">
-          <span class="server-name">${esc(s.name)} <small style="font-family:var(--font-ui);font-size:11px;color:#bca889">· ${esc(s.region)}</small></span>
-          <span class="server-desc">${esc(s.desc)}</span>
-        </span>
-        <span class="server-load">${esc(s.load)}</span>
+    if (!meta.server) { meta.server = 'hanyang'; saveMeta(); }
+    const list = $('serverList'); if (!list) return;
+    list.innerHTML = D.servers.map((s, i) => `
+      <button type="button" class="ts-server ${s.open ? '' : 'is-locked'} ${meta.server === s.id ? 'is-selected' : ''}" data-srv="${s.id}" ${s.open ? '' : 'disabled'} role="option" aria-selected="${meta.server === s.id ? 'true' : 'false'}">
+        <span class="ts-server-num">${i + 1}</span>
+        <span class="ts-server-name">${esc(s.name)}</span>
+        <span class="ts-server-status ${s.open ? 'is-open' : 'is-soon'}">(${esc(s.status)})</span>
+        ${s.open ? '<span class="ts-server-rec">추천</span>' : ''}
       </button>`).join('');
   }
 
+  // ── 3슬롯 캐릭터 선택 (세로 칠기·황동 카드 3장 + 전장 금액) ─────────
   function renderSlots() {
     const grid = $('slotGrid');
-    let html = '';
+    let html = '', totalGold = 0, created = 0;
     for (let i = 0; i < 3; i++) {
       const c = loadSlot(meta.server, i);
+      const sel = App.selSlot === i;
       if (c) {
+        created++; totalGold += c.gold || 0;
+        const cd = charDefOf(c);
         const nat = D.nations.find(n => n.id === c.nation) || D.nations[0];
         const cl = Math.min(10, 1 + Math.floor((c.creditXp || 0) / 200));
-        const confirming = App.confirmDelete === i;
         html += `
-          <div class="slot-card is-used" data-slot="${i}">
-            <div class="slot-top">
-              <span class="slot-num">슬롯 ${i + 1} · ${meta.lastSlot === i ? '최근 접속' : '캐릭터'}</span>
-              <span class="slot-nation" style="--nc:${nat.color}">${nat.seal} ${esc(nat.name)}</span>
+          <div class="cs-card is-used ${sel ? 'is-selected' : ''}" data-slot="${i}" role="button" tabindex="0" aria-pressed="${sel}">
+            <div class="cs-card-head"><span class="cs-card-num">${i + 1}번 슬롯</span>${meta.lastSlot === i ? '<span class="cs-card-recent">최근 접속</span>' : ''}</div>
+            <div class="cs-pf"><img class="cs-pf-img" src="${appearancePortrait(c)}" alt=""><img class="cs-pf-frame" src="assets/ui/portrait_frame.png" alt=""></div>
+            <div class="cs-rows">
+              <div class="cs-row is-name"><span>상호</span><b>${esc(c.nick)}</b></div>
+              <div class="cs-row"><span>레벨</span><b>LV. ${c.level || 1}</b></div>
+              <div class="cs-row"><span>소지금</span><b>${fmt(c.gold || 0)}냥</b></div>
+              <div class="cs-row"><span>신용등급</span><b>${cl}급 ${creditName(cl)}</b></div>
             </div>
-            <div class="slot-pf"><img class="slot-pf-img" src="${appearancePortrait(c)}" alt=""><i class="slot-pf-ring"></i></div>
-            <div class="slot-name">${esc(c.nick)}</div>
-            <div class="slot-meta">Lv.${c.level || 1} · 신용 ${cl}급 ${creditName(cl)} · ${fmt(c.gold || 0)}냥</div>
-            <div class="slot-sub">${esc(nat.name)} · ${esc(appearanceOf(c).name)}${c.title ? ` · 「${esc(c.title)}」` : ''}</div>
-            <div class="slot-actions">
-              <button type="button" class="btn-jade" data-act="enter" data-slot="${i}">이 캐릭터로 입장</button>
-              <button type="button" class="btn-ghost ${confirming ? 'is-confirm' : ''}" data-act="delete" data-slot="${i}">${confirming ? '정말 삭제?' : '삭제'}</button>
-            </div>
+            <div class="cs-card-foot">${nat.seal} ${esc(nat.name)} · ${esc(cd.name)}${c.title ? ` · 「${esc(c.title)}」` : ''}</div>
           </div>`;
       } else {
         html += `
-          <div class="slot-card is-empty" data-slot="${i}" role="button" tabindex="0">
-            <div class="slot-top"><span class="slot-num">슬롯 ${i + 1}</span><span class="slot-empty-tag">비어 있음</span></div>
-            <div class="slot-plus">＋</div>
-            <div class="slot-sub">새 캐릭터를 만들어 한양에서 상단을 시작하세요</div>
-            <div class="slot-actions"><button type="button" class="btn-jade" data-act="create" data-slot="${i}">새 캐릭터 생성</button></div>
+          <div class="cs-card is-empty ${sel ? 'is-selected' : ''}" data-slot="${i}" role="button" tabindex="0" aria-pressed="${sel}">
+            <div class="cs-card-head"><span class="cs-card-num">${i + 1}번 슬롯</span><span class="cs-card-recent">빈 슬롯</span></div>
+            <div class="cs-pf is-empty"><span class="cs-pf-plus">＋</span></div>
+            <div class="cs-rows is-empty"><div class="cs-empty-msg">새 상단을 만들어<br>한양에서 시작하세요</div></div>
+            <div class="cs-card-foot">캐릭터 생성으로 새 상단을 만듭니다</div>
           </div>`;
       }
     }
     grid.innerHTML = html;
+    $('slotTotalGold').textContent = `${fmt(totalGold)}냥`;
+    $('charsCount').textContent = `캐릭터 ${created} / 3`;
+    const cur = App.selSlot >= 0 ? loadSlot(meta.server, App.selSlot) : null;
+    $('btnSlotEnter').disabled = !cur;
+    $('btnSlotDelete').disabled = !cur;
+    $('btnSlotCreate').disabled = created >= 3;
   }
 
-  function renderNationPicker() {
-    $('nationPicker').innerHTML = D.nations.map(n => `
-      <button type="button" class="nation-card ${App.creatingNation === n.id ? 'is-selected' : ''}" data-nation="${n.id}">
-        <span class="nation-pf"><img class="nation-pf-img" src="${window.MSR_ART.portraitPath(window.MSR_ART.NATION_HERO[n.id] || 'hero_joseon')}" alt=""><i class="nation-pf-ring"></i></span>
-        <span class="nation-info">
-          <span class="nation-name">${esc(n.name)}</span>
-          <span class="nation-motto">${esc(n.motto)} · ${esc(n.element)}</span>
-          <span class="nation-note">${esc(n.hub)} · ${esc(n.note.split('—')[1] || '')}</span>
-        </span>
-      </button>`).join('');
+  function hideSlotConfirm() {
+    const el = $('slotConfirm'); if (!el) return;
+    el.classList.remove('is-open'); el.setAttribute('aria-hidden', 'true');
+  }
+  function showSlotConfirm() {
+    const el = $('slotConfirm'); if (!el) return;
+    const c = App.selSlot >= 0 ? loadSlot(meta.server, App.selSlot) : null;
+    if (!c) return;
+    $('slotConfirmTitle').textContent = '캐릭터 삭제';
+    $('slotConfirmBody').textContent = `슬롯 ${App.selSlot + 1}의 「${c.nick}」 캐릭터를 정말 삭제할까요? 냥·교역품·퀘스트 기록이 함께 사라지며 되돌릴 수 없습니다.`;
+    el.classList.add('is-open'); el.setAttribute('aria-hidden', 'false');
   }
 
-  // v0.5: 국적별 캐릭터 외형 3종 — portrait_frame 안에 실제 초상화를 넣어 고른다
-  function renderAppearancePicker() {
-    const list = appearanceList(App.creatingNation);
-    if (!list.find(a => a.id === App.creatingAppearance)) App.creatingAppearance = list[0].id;
-    $('appearancePicker').innerHTML = list.map(ap => `
-      <button type="button" class="appearance-card ${App.creatingAppearance === ap.id ? 'is-selected' : ''}" data-app="${ap.id}" aria-pressed="${App.creatingAppearance === ap.id ? 'true' : 'false'}">
-        <span class="ap-pf"><img class="ap-pf-img" src="${window.MSR_ART.portraitPath(ap.portrait)}" alt=""><img class="ap-pf-frame" src="assets/ui/portrait_frame.png" alt=""></span>
-        <span class="ap-info"><span class="ap-name">${esc(ap.name)}</span><span class="ap-tag">${esc(ap.tag)}</span></span>
-      </button>`).join('');
-  }
-
+  // ── 수묵화 캐릭터 생성 화면 (4개국 × 남/녀 8인 + 스탯 배분) ──
+  const STAT_DEFS = [
+    { id: 'str', name: '힘', desc: '공격력 +1.5/pt' },
+    { id: 'agi', name: '민첩성', desc: '방어력 +0.4/pt' },
+    { id: 'vit', name: '생명력', desc: '최대 HP +6/pt' },
+    { id: 'int', name: '지력', desc: '최대 MP +3/pt' }
+  ];
   function openCreate(slot) {
     App.creatingSlot = slot;
-    App.creatingNation = 'joseon';
-    App.creatingAppearance = appearanceList('joseon')[0].id;
-    $('createSlotTag').textContent = `슬롯 ${slot + 1}`;
-    $('nickInput').value = '';
-    $('createMsg').textContent = ''; $('createMsg').classList.remove('is-ok');
-    renderNationPicker();
-    renderAppearancePicker();
-    $('createModal').classList.add('is-open');
-    $('createModal').setAttribute('aria-hidden', 'false');
-    setTimeout(() => { try { $('nickInput').focus(); } catch (e) { /* ignore */ } }, 40);
-    playSfx('click');
+    App.creatingCharId = 'joseon_m';
+    App.creatingAlloc = { str: 0, agi: 0, vit: 0, int: 0 };
+    App.creatingBonus = 8;
+    if ($('nickInput')) $('nickInput').value = '';
+    if ($('createMsg')) $('createMsg').textContent = '';
+    if ($('createDescExtra')) $('createDescExtra').hidden = true;
+    goBoot('create');
   }
-  function closeCreate() {
-    $('createModal').classList.remove('is-open');
-    $('createModal').setAttribute('aria-hidden', 'true');
+  function createCharDef() { return (D.createChars || []).find(x => x.id === App.creatingCharId) || D.createChars[0]; }
+  function renderCreateScreen() {
+    const list = D.createChars || [];
+    const def = createCharDef();
+    $('createGrid').innerHTML = list.map(d => `
+      <button type="button" class="cc-tile ${App.creatingCharId === d.id ? 'is-selected' : ''}" data-char="${d.id}" aria-pressed="${App.creatingCharId === d.id ? 'true' : 'false'}" aria-label="${esc(d.nationName)} ${esc(d.sex)} ${esc(d.name)}">
+        <span class="cc-tile-pf"><img src="${window.MSR_ART.portraitPath(d.portrait)}" alt=""></span>
+        <span class="cc-tile-tag">${esc(d.nationName)} · ${esc(d.sex)}</span>
+      </button>`).join('');
+    $('createPfImg').src = window.MSR_ART.portraitPath(def.portrait);
+    $('createName').textContent = def.name;
+    $('createNation').textContent = `${def.nationName} · ${def.sex} · 시작 도시 ${def.start}`;
+    $('createDesc').textContent = def.desc;
+    $('createTraits').innerHTML = def.traits.map(t => `<span class="cc-trait">${esc(t)}</span>`).join('');
+    $('createDescExtra').innerHTML = `
+      <b>「${esc(def.name)}」 상세</b><br>
+      국적 ${esc(def.nationName)} · ${esc(def.sex)} · 시작 도시 <b>${esc(def.start)}</b><br>
+      ${def.traits.map(t => `· ${esc(t)}`).join('<br>')}<br>
+      <span class="cc-extra-note">힘·민첩성·생명력·지력에 보너스 8pt를 나눠 배분하면 주인공의 전투 능력치에 반영됩니다. 생성 시 <b>훈련생의 무기(거래불가)</b>가 가방에 지급됩니다.</span>`;
+    $('createPickInfo').innerHTML = `선택한 상단: <b>${esc(def.nationName)} · ${esc(def.sex)} — ${esc(def.name)}</b>`;
+    $('statAlloc').innerHTML = STAT_DEFS.map(st => {
+      const v = App.creatingAlloc[st.id] || 0;
+      return `
+        <div class="cc-stat">
+          <span class="cc-stat-name">${st.name}<small>${st.desc}</small></span>
+          <button type="button" class="cc-stat-btn" data-stat="${st.id}" data-delta="-1" ${v <= 0 ? 'disabled' : ''} aria-label="${st.name} 줄이기">−</button>
+          <span class="cc-stat-val" data-statval="${st.id}">${5 + v}</span>
+          <button type="button" class="cc-stat-btn" data-stat="${st.id}" data-delta="1" ${App.creatingBonus <= 0 ? 'disabled' : ''} aria-label="${st.name} 늘리기">+</button>
+        </div>`;
+    }).join('');
+    $('statBonusLeft').textContent = String(App.creatingBonus);
   }
+  function closeCreate() { goBoot('chars'); }
   function confirmCreate() {
     const msg = $('createMsg');
     const nick = $('nickInput').value.trim();
-    if (!/^[가-힣A-Za-z0-9]{2,8}$/.test(nick)) {
-      msg.classList.remove('is-ok');
-      msg.textContent = '상호는 한글·영문·숫자 2~8글자로 지어 주세요. (공백·기호 불가)';
-      return;
-    }
+    const setErr = (t) => { msg.classList.remove('is-ok'); msg.textContent = t; };
+    if (!/^[가-힣A-Za-z0-9]{2,8}$/.test(nick)) { setErr('이름은 한글·영문·숫자 2~8글자로 지어 주세요. (공백·기호 불가)'); return; }
+    if (App.creatingBonus !== 0) { setErr(`남은 보너스 포인트 ${App.creatingBonus}pt를 모두 배분해 주세요.`); return; }
     for (let i = 0; i < 3; i++) {
       if (i === App.creatingSlot) continue;
       const other = loadSlot(meta.server, i);
-      if (other && other.nick === nick) {
-        msg.classList.remove('is-ok');
-        msg.textContent = '이 서버의 다른 슬롯에 같은 상호가 이미 있습니다.';
-        return;
-      }
+      if (other && other.nick === nick) { setErr('이 서버의 다른 슬롯에 같은 이름이 이미 있습니다.'); return; }
     }
-    const ap = appearanceList(App.creatingNation).find(a => a.id === App.creatingAppearance) || appearanceList(App.creatingNation)[0];
-    const ch = newCharacter(App.creatingNation, nick, ap);
+    const def = createCharDef();
+    const ch = newCharacter(def, nick, App.creatingAlloc);
     try { localStorage.setItem(slotKey(meta.server, App.creatingSlot), JSON.stringify(ch)); } catch (e) { /* ignore */ }
-    msg.classList.add('is-ok'); msg.textContent = '생성 완료!';
+    msg.classList.add('is-ok'); msg.textContent = '상단 생성 완료!';
     const idx = App.creatingSlot;
-    closeCreate();
-    playSfx('coin');
+    App.selSlot = idx;
     enterGame(idx);
   }
 
@@ -457,14 +551,15 @@
     MSR_QUEST.render();
     updateGuides();
     setTimeout(() => { if (App.screen === 'town' && App.ch) MSR_QUEST.maybeTutorial(false); }, 520);
-    toast(`${c.nick} 님, 한양 중앙 광장에 입장했습니다`);
+    toast(`${c.nick} 님, 한양 중앙 광장에 입장했습니다 — 훈련생의 무기(거래불가)가 가방에 지급되었습니다`);
   }
 
   function exitToCharSelect() {
     saveCh();
+    closeGear();
     town.setActive(false); field.setActive(false); engine.active = false;
     App.ch = null; App.slotIdx = -1;
-    App.questAuto = null;
+    App.questAuto = null; App.mapWalk = null;
     clearGuides(); MSR_QUEST.hideTutorial(); MSR_BigMap.close();
     closeSheet();
     goBoot('chars');
@@ -518,10 +613,19 @@
     App.viewCityId = App.ch.cityId;
     App.lastOutcome = null;
     App.questAuto = null;
-    if (App.ch) { MSR_QUEST.ensure(App.ch); if (!App.ch.generals) App.ch.generals = {}; }
+    App.mapWalk = null;
+    if (App.ch) {
+      MSR_QUEST.ensure(App.ch);
+      if (!App.ch.generals) App.ch.generals = {};
+      if (!App.ch.bag) App.ch.bag = { trainer_weapon: 1 };
+      if (!App.ch.equip) App.ch.equip = {};
+      if (!App.ch.alloc) App.ch.alloc = { str: 0, agi: 0, vit: 0, int: 0 };
+    }
+    closeGear();
     clearGuides(); MSR_QUEST.hideTutorial(); MSR_BigMap.close();
     normalizeGather();
     initMarket();
+    updateChatLine();
     $('battleBanner').classList.remove('is-open');
     engine.loadPack(App.ch.packIdx || 0);
     engine.running = false;
@@ -537,8 +641,19 @@
     $('hudGold').textContent = `${fmt(ch.gold)}냥`;
     const lv = creditLevel();
     $('hudCredit').textContent = `${ch.nick} · Lv.${ch.level} · 신용 ${lv}급 ${creditName(lv)}${ch.title ? ` · ${ch.title}` : ''}`;
-    $('btnMute').textContent = meta.muted ? '음소거' : '소리';
-    $('btnMute').classList.toggle('is-active', !meta.muted);
+    // v0.6: 소리 버튼은 꺼짐/켜짐을 분명히 — 기본은 조용함(꺼짐)
+    const mb = $('btnMute');
+    if (mb) {
+      mb.textContent = meta.muted ? '소리 끔' : '소리 켬';
+      mb.classList.toggle('is-active', !meta.muted);
+      mb.classList.toggle('is-muted', meta.muted);
+      mb.setAttribute('aria-pressed', meta.muted ? 'false' : 'true');
+      mb.setAttribute('aria-label', meta.muted ? '효과음 켜기' : '효과음 끄기');
+    }
+    // v0.6 클래식 하단 HUD (LV · 냥 · 무게)
+    if ($('whLv')) $('whLv').textContent = String(ch.level || 1);
+    if ($('whGold')) $('whGold').textContent = fmt(ch.gold || 0);
+    if ($('whWeight')) $('whWeight').textContent = String(weightOf(ch));
     updateCenterTitle();
   }
 
@@ -553,7 +668,7 @@
     const city = D.cities.find(c => c.id === cid) || D.cities[0];
     const map = {
       town: '한양 마을',
-      field: '거상 오픈월드',
+      field: '리얼 오픈필드',
       city: `${city.region} · ${city.name}`,
       map: '교역 지도',
       exchange: App.exTab === 'goods' ? `${city.name} 장시` : '상단 교역소'
@@ -616,11 +731,54 @@
   }
 
   // 큰 지도 모달에 건네는 현재 퀘스트 목표 핀
-  function getQuestTarget(kind) {
+  function getQuestTarget() {
     if (!App.ch) return null;
     const px = questTargetPx(MSR_QUEST.target(App.ch));
-    if (!px || px.screen !== kind) return null;
-    return { x: px.x, y: px.y, label: px.label };
+    if (!px) return null;
+    return { screen: px.screen, x: px.x, y: px.y, label: px.label };
+  }
+
+  // ── v0.6 큰 지도 검색 → 실제 오픈필드 자동 도보 이동 ──────────
+  function handleMapPick(pick) {
+    if (!App.ch || !pick) return;
+    if (pick.kind === 'quest') {
+      if (App.screen === 'town' || App.screen === 'field') startQuestAuto();
+      else if (App.screen === 'city') fadeThrough(() => { field.placeAtCity(App.viewCityId); goScreen('field'); resumeQuestAuto(); }, 140);
+      return;
+    }
+    if (pick.kind === 'town') {
+      App.questAuto = null;
+      if (App.screen === 'town') { playSfx('click'); town.walkToSpot(pick.spot); updateGuides(); return; }
+      App.mapWalk = pick;
+      if (App.screen === 'field') { field.walkToCity('hanyang'); return; }
+      if (App.screen === 'city') { fadeThrough(() => { field.placeAtCity(App.viewCityId); goScreen('field'); field.walkToCity('hanyang'); }, 140); return; }
+      return;
+    }
+    if (pick.kind === 'gate' || pick.kind === 'pack') {
+      App.questAuto = null;
+      App.mapWalk = pick;
+      if (App.screen === 'field') { doMapWalk(); return; }
+      if (App.screen === 'town') {
+        playSfx('horn');
+        fadeThrough(() => { field.enterFromTown(); goScreen('field'); doMapWalk(); toast('지도에서 고른 곳으로 자동으로 걸어갑니다'); }, 150);
+        return;
+      }
+      if (App.screen === 'city') {
+        fadeThrough(() => { field.placeAtCity(App.viewCityId); goScreen('field'); doMapWalk(); }, 140);
+        return;
+      }
+      if (App.screen === 'exchange' || App.screen === 'map') {
+        fadeThrough(() => { goScreen('town'); town.enterFromGate(); leaveToWorld(); doMapWalk(); }, 140);
+      }
+      if (App.screen === 'battle') setTimeout(() => handleMapPick(pick), 700);
+    }
+  }
+  function doMapWalk() {
+    const mw = App.mapWalk; if (!mw || App.screen !== 'field') return;
+    if (mw.kind === 'gate') field.walkToCity(mw.city);
+    else if (mw.kind === 'pack') field.walkToPack(mw.index);
+    else if (mw.kind === 'town') field.walkToCity('hanyang');
+    updateGuides();
   }
 
   function afterQuestChange() {
@@ -635,7 +793,6 @@
     App.questAuto = null;
     updateGuides();
   }
-
   // 퀘스트 카드 탭 → 목표까지 자동 이동 시작
   function startQuestAuto() {
     if (!App.ch || App.screen === 'battle') return;
@@ -752,8 +909,9 @@
       field.enterFromTown();
       goScreen('field');
       const z = $('fieldZoneName'); if (z) z.textContent = field.zoneLabel();
-      toast('성문 밖 거상 오픈월드로 나섰습니다');
+      toast('한양 성문 밖 — 리얼 오픈필드로 나섰습니다');
       if (App.questAuto) setTimeout(resumeQuestAuto, 120);
+      if (App.mapWalk) setTimeout(doMapWalk, 120);
     }, 150);
   }
 
@@ -796,6 +954,11 @@
     if (cityId === 'hanyang') {
       goScreen('town'); town.enterFromGate();
       toast('한양 장시 거리에 들어섰습니다');
+      if (App.mapWalk && App.mapWalk.kind === 'town') {
+        const spot = App.mapWalk.spot; App.mapWalk = null;
+        setTimeout(() => { if (App.screen === 'town') { town.walkToSpot(spot); updateGuides(); } }, 220);
+        return;
+      }
       if (App.questAuto) setTimeout(resumeQuestAuto, 200);
       return;
     }
@@ -879,7 +1042,7 @@
     $('sheetBackdrop').classList.remove('is-open');
     $('townSheet').classList.remove('is-open');
     $('townSheet').setAttribute('aria-hidden', 'true');
-    if (wasOpen && App.screen === 'town') MSR_QUEST.flushPending();
+    if (wasOpen && (App.screen === 'town' || App.screen === 'field')) MSR_QUEST.flushPending();
   }
 
   function renderSheet(resetScroll) {
@@ -1758,6 +1921,9 @@
     engine.speed = 1; engine.auto = true; engine.orderMode = 'attack'; engine.aimSkill = null;
     engine.loadPack(packIdx);
     engine.running = true;
+    // v0.6: 아이템 팝업·획득 로그 초기화
+    const dp = $('dropPopup'); if (dp) { dp.classList.remove('is-show'); dp.setAttribute('aria-hidden', 'true'); }
+    const bl = $('battleLogLine'); if (bl) { bl.textContent = ''; bl.classList.remove('is-show'); }
     goScreen('battle');
     engine.resize(); engine.snapCamera(); engine.emitState();
     playSfx('horn');
@@ -1857,65 +2023,301 @@
       slot.querySelector('.bar-fill-hp').style.width = `${Math.max(0, (u.hp / u.maxHp) * 100)}%`;
       slot.querySelector('.bar-fill-mp').style.width = u.maxMp > 0 ? `${Math.max(0, (u.mp / u.maxMp) * 100)}%` : '0%';
     });
+
+    // v0.6: 우상단 선택 유닛 미니 카드 (초상화 + HP/MP/공격력/방어력)
+    const sel = snap.selected;
+    if (sel) {
+      $('ucName').textContent = sel.name + (sel.count > 1 ? ` 외 ${sel.count - 1}기` : '');
+      $('ucCount').textContent = sel.count > 1 ? `${sel.count}기 선택` : '';
+      $('ucPf').src = window.MSR_ART.rolePortraitPath(sel.role);
+      $('ucHpBar').style.width = `${Math.max(0, (sel.hp / Math.max(1, sel.maxHp)) * 100)}%`;
+      $('ucMpBar').style.width = sel.maxMp > 0 ? `${Math.max(0, (sel.mp / sel.maxMp) * 100)}%` : '0%';
+      $('ucHp').textContent = `${fmt(sel.hp)} / ${fmt(sel.maxHp)}`;
+      $('ucMp').textContent = sel.maxMp > 0 ? `${fmt(sel.mp)} / ${fmt(sel.maxMp)}` : '- ';
+      $('ucAtk').textContent = String(sel.atk);
+      $('ucDef').textContent = String(sel.def);
+      $('unitCard').classList.toggle('is-dead', sel.hp <= 0);
+    }
     if (App.screen === 'battle') updateCenterTitle();
+  }
+
+  // ══════════════════════════════════════════════════════════
+  //  v0.6: 아이템 획득 알림 (상단 중앙 황동 프레임 팝업 + 좌상단 로그)
+  // ══════════════════════════════════════════════════════════
+  let dropTimer = null, battleLogTimer = null;
+  function showDrop(d) {
+    const pop = $('dropPopup'); if (!pop) return;
+    $('dropPopupImg').src = itemIconPath(d.itemId);
+    $('dropPopupName').textContent = d.name;
+    pop.classList.remove('is-show'); void pop.offsetWidth; pop.classList.add('is-show');
+    pop.setAttribute('aria-hidden', 'false');
+    clearTimeout(dropTimer);
+    dropTimer = setTimeout(() => { pop.classList.remove('is-show'); pop.setAttribute('aria-hidden', 'true'); }, 1800);
+    const log = $('battleLogLine');
+    if (log && App.ch) {
+      log.textContent = `[${App.ch.nick}]님이 [${d.name}] ${d.qty || 1}개를 획득하였습니다`;
+      log.classList.add('is-show');
+      clearTimeout(battleLogTimer);
+      battleLogTimer = setTimeout(() => log.classList.remove('is-show'), 5000);
+    }
+  }
+
+  // ══════════════════════════════════════════════════════════
+  //  v0.6: 가방 · 장비 모달
+  // ══════════════════════════════════════════════════════════
+  const SLOT_PLACEHOLDER = { helm: 'guard', weapon: 'attack', armor: 'defence', gloves: 'power', boots: 'move', trinket: 'merit' };
+  function bagList(ch) {
+    const out = [];
+    Object.keys(ch.bag || {}).forEach(id => { if (ch.bag[id] > 0 && D.items[id]) out.push({ id, qty: ch.bag[id], kind: 'equip' }); });
+    Object.keys(ch.inventory || {}).forEach(id => { if (ch.inventory[id] > 0) out.push({ id, qty: ch.inventory[id], kind: 'good' }); });
+    Object.keys(ch.materials || {}).forEach(id => { if (ch.materials[id] > 0) out.push({ id, qty: ch.materials[id], kind: 'mat' }); });
+    Object.keys(ch.junk || {}).forEach(id => { if (ch.junk[id] > 0) out.push({ id, qty: ch.junk[id], kind: 'junk' }); });
+    return out;
+  }
+  function openGear() {
+    if (!App.ch) return;
+    App.gear.open = true;
+    App.gear.sel = null;
+    renderGear();
+    $('gearModal').classList.add('is-open');
+    $('gearModal').setAttribute('aria-hidden', 'false');
+    playSfx('click');
+  }
+  function closeGear() {
+    App.gear.open = false;
+    const el = $('gearModal'); if (!el) return;
+    el.classList.remove('is-open'); el.setAttribute('aria-hidden', 'true');
+  }
+  function renderGear() {
+    const ch = App.ch; if (!ch) return;
+    const def = charDefOf(ch);
+    const tot = heroTotals(ch);
+    $('gearPfImg').src = appearancePortrait(ch);
+    $('gearName').textContent = ch.nick;
+    $('gearLv').textContent = String(ch.level || 1);
+    $('gearNation').textContent = `${def.nationName} · ${def.name}`;
+    $('gearHpBar').style.width = '100%';
+    $('gearMpBar').style.width = '100%';
+    $('gearHpTxt').textContent = `HP ${fmt(tot.hp)} / ${fmt(tot.hp)}`;
+    $('gearMpTxt').textContent = `MP ${fmt(tot.mp)} / ${fmt(tot.mp)}`;
+    $('gearWeight').textContent = String(weightOf(ch));
+
+    // 6 장비 슬롯 (투구·무기·갑옷·장갑·신발·장신구)
+    $('gearSlots').innerHTML = D.itemSlots.map(sl => {
+      const cur = ch.equip && ch.equip[sl.id] ? D.items[ch.equip[sl.id]] : null;
+      const sel = cur && App.gear.sel === cur.id;
+      return `
+        <button type="button" class="gear-slot ${cur ? 'is-equipped' : ''} ${sel ? 'is-selected' : ''}" data-gearslot="${sl.id}" data-item="${cur ? cur.id : ''}" aria-label="${esc(sl.name)} 슬롯${cur ? ' — ' + esc(cur.name) : ' — 비어 있음'}">
+          <span class="gs-ic"><img src="${cur ? cur.icon : 'assets/ui/' + SLOT_PLACEHOLDER[sl.id] + '.png'}" alt=""></span>
+          <span class="gs-name">${esc(clamp(sl.name))}</span>
+          <span class="gs-item">${cur ? esc(cur.name) : '비어 있음'}</span>
+        </button>`;
+    }).join('');
+
+    // 가방 아이콘 그리드
+    const items = bagList(ch);
+    $('gearBag').innerHTML = items.length ? items.map(it => {
+      const equipped = it.kind === 'equip' && ch.equip && Object.values(ch.equip).includes(it.id);
+      return `
+        <button type="button" class="gear-item ${equipped ? 'is-equipped' : ''} ${App.gear.sel === it.id ? 'is-selected' : ''}" data-item="${it.id}" data-kind="${it.kind}" aria-label="${esc(itemName(it))}">
+          <span class="gi-ic"><img src="${itemIconPath(it.id)}" alt=""></span>
+          <span class="gi-qty">${it.qty > 1 ? '×' + it.qty : ''}</span>
+          ${equipped ? '<span class="gi-eq">장착중</span>' : ''}
+        </button>`;
+    }).join('') : '<div class="gear-tip-empty">가방이 비어 있습니다</div>';
+
+    // 툴팁
+    renderGearTip();
+  }
+  function clamp(s) { return s; }
+  function itemName(it) {
+    if (it.kind === 'equip') return D.items[it.id] ? D.items[it.id].name : it.id;
+    if (it.kind === 'good') return goodName(it.id);
+    if (it.kind === 'mat') return (D.materials[it.id] || {}).name || it.id;
+    if (it.kind === 'junk') return (D.junkItems.find(j => j.id === it.id) || {}).name || it.id;
+    return it.id;
+  }
+  function renderGearTip() {
+    const tip = $('gearTip'); if (!tip) return;
+    const ch = App.ch;
+    const id = App.gear.sel;
+    const eq = D.items[id];
+    if (!id || !eq) {
+      tip.innerHTML = '<div class="gear-tip-empty">가방의 아이템을 탭하면 공격력·방어력·요구 레벨·무게·특수효과를 볼 수 있습니다</div>';
+      return;
+    }
+    const equippedSlot = Object.keys(ch.equip || {}).find(s => ch.equip[s] === id);
+    tip.innerHTML = `
+      <div class="gear-tip-main">
+        <span class="gt-ic"><img src="${eq.icon}" alt=""></span>
+        <div class="gt-info">
+          <div class="gt-name">${esc(eq.name)} <span class="gt-trade">(${esc(eq.trade)})</span></div>
+          <div class="gt-meta">전투력 ${eq.atk + eq.def + Math.floor((eq.hp || 0) / 5)} · 공격력 ${eq.atk} · 방어력 ${eq.def}${eq.hp ? ` · 생명력 +${eq.hp}` : ''}${eq.mp ? ` · 기력 +${eq.mp}` : ''}</div>
+          <div class="gt-meta">요구 레벨 ${eq.reqLv || 1} · 무게 ${eq.weight || 0}근 · 슬롯 ${esc(eq.slotName)}</div>
+          <div class="gt-special">${esc(eq.special || '')}</div>
+          <div class="gt-desc">${esc(eq.desc || '')}</div>
+        </div>
+        <button type="button" class="${equippedSlot ? 'a-btn' : 'btn-jade'} gt-act" data-gearact="${equippedSlot ? 'unequip' : 'equip'}">${equippedSlot ? '해제' : '장착'}</button>
+      </div>`;
+  }
+  function toggleEquip(id, equip) {
+    const ch = App.ch; const it = D.items[id]; if (!ch || !it) return;
+    ch.equip = ch.equip || {};
+    if (equip) {
+      ch.equip[it.slot] = id;
+      toast(`${it.name}을(를) 장착했습니다 — ${it.special || it.slotName}`);
+    } else {
+      if (ch.equip[it.slot] === id) delete ch.equip[it.slot];
+      toast(`${it.name}을(를) 해제했습니다`);
+    }
+    saveCh(); updateHud(); renderGear();
+  }
+
+  // ══════════════════════════════════════════════════════════
+  //  v0.6: 하단 채팅 바 (일반 | 상단 | 파티)
+  // ══════════════════════════════════════════════════════════
+  function updateChatLine() {
+    const line = $('whChatLine'); if (!line) return;
+    const tab = App.chatTab || 'general';
+    document.querySelectorAll('.wh-chat-tab').forEach(b => b.classList.toggle('is-active', b.dataset.chattab === tab));
+    const arr = (D.chatLines && D.chatLines[tab]) || ['-'];
+    const idx = (App.chatIdx[tab] || 0) % arr.length;
+    line.textContent = arr[idx];
+  }
+  function tickChat() {
+    if (!App.ch) return;
+    App.chatIdx[App.chatTab] = ((App.chatIdx[App.chatTab] || 0) + 1);
+    updateChatLine();
   }
 
   // ══════════════════════════════════════════════════════════
   //  EVENT BINDINGS
   // ══════════════════════════════════════════════════════════
   function bindEvents() {
-    // ── 부팅
-    // 타이틀 첫 탭: 전체화면 자동 시도(실패 시 무음) + 서버 선택으로
-    $('bootTitle').addEventListener('click', () => { requestFullscreenSafe(); playSfx('click'); goBoot('server'); });
-    document.querySelectorAll('[data-boot-back]').forEach(b => b.addEventListener('click', (e) => { e.stopPropagation(); playSfx('click'); goBoot(b.dataset.bootBack); }));
-    $('btnCharsTitle').addEventListener('click', () => { playSfx('click'); goBoot('title'); });
-
+    // ── 부팅 (v0.6: 타이틀+서버 통합 → 3슬롯 → 수묵화 생성)
+    // 첫 터치·접속 버튼에서는 효과음을 재생하지 않는다(기본 무음) — [소리] 버튼으로만 소리를 켠다.
     $('serverList').addEventListener('click', (e) => {
-      const card = e.target.closest('.server-card'); if (!card || card.disabled) return;
-      meta.server = card.dataset.srv; saveMeta(); playSfx('click'); goBoot('chars');
+      const b = e.target.closest('.ts-server'); if (!b || b.disabled) return;
+      meta.server = b.dataset.srv; saveMeta(); renderServers(); updateTitlePill();
+    });
+    $('btnConnect').addEventListener('click', () => {
+      if (!meta.server) { meta.server = 'hanyang'; saveMeta(); }
+      goBoot('chars');
+    });
+    $('btnTitleFs').addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (isFullscreen()) exitFullscreenSafe(); else requestFullscreenSafe();
+      updateTitleFsBtn();
     });
 
     $('slotGrid').addEventListener('click', (e) => {
-      const card = e.target.closest('.slot-card'); if (!card) return;
-      const slot = Number(card.dataset.slot);
-      const actBtn = e.target.closest('[data-act]');
-      if (!actBtn) { if (card.classList.contains('is-empty')) openCreate(slot); return; }
-      const act = actBtn.dataset.act;
-      if (act === 'enter') { playSfx('click'); enterGame(slot); }
-      else if (act === 'create') openCreate(slot);
-      else if (act === 'delete') {
-        if (App.confirmDelete !== slot) {
-          App.confirmDelete = slot; renderSlots();
-          setTimeout(() => { if (App.screen === 'boot' && App.confirmDelete === slot) { App.confirmDelete = -1; if ($('bootChars').classList.contains('is-active')) renderSlots(); } }, 3200);
-        } else {
-          deleteSlot(meta.server, slot); App.confirmDelete = -1;
-          if (meta.lastSlot === slot) { meta.lastSlot = null; saveMeta(); }
-          playSfx('click'); toast(`슬롯 ${slot + 1} 캐릭터를 삭제했습니다`); renderSlots();
-        }
+      const card = e.target.closest('.cs-card'); if (!card) return;
+      App.selSlot = Number(card.dataset.slot);
+      renderSlots();
+    });
+    $('slotGrid').addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      const card = e.target.closest('.cs-card'); if (!card) return;
+      e.preventDefault(); App.selSlot = Number(card.dataset.slot); renderSlots();
+    });
+    $('btnSlotCreate').addEventListener('click', () => {
+      let slot = App.selSlot;
+      if (slot < 0 || loadSlot(meta.server, slot)) {
+        slot = -1;
+        for (let i = 0; i < 3; i++) if (!loadSlot(meta.server, i)) { slot = i; break; }
+      }
+      if (slot < 0) { toast('3개 슬롯이 모두 찼습니다. 먼저 캐릭터를 삭제해 주세요.'); return; }
+      openCreate(slot);
+    });
+    $('btnSlotDelete').addEventListener('click', () => {
+      if (App.selSlot < 0 || !loadSlot(meta.server, App.selSlot)) { toast('삭제할 캐릭터 슬롯을 먼저 고르세요.'); return; }
+      showSlotConfirm();
+    });
+    $('btnSlotConfirmNo').addEventListener('click', hideSlotConfirm);
+    $('btnSlotConfirmYes').addEventListener('click', () => {
+      const slot = App.selSlot;
+      deleteSlot(meta.server, slot);
+      if (meta.lastSlot === slot) { meta.lastSlot = null; saveMeta(); }
+      App.deleteConfirm = -1;
+      hideSlotConfirm();
+      toast(`슬롯 ${slot + 1} 캐릭터를 삭제했습니다`);
+      renderSlots();
+    });
+    $('btnSlotEnter').addEventListener('click', () => {
+      if (App.selSlot < 0 || !loadSlot(meta.server, App.selSlot)) { toast('입장할 캐릭터 슬롯을 먼저 고르세요.'); return; }
+      enterGame(App.selSlot);
+    });
+    $('btnSlotBack').addEventListener('click', () => { goBoot('title'); });
+
+    // ── 수묵화 캐릭터 생성 화면
+    $('createGrid').addEventListener('click', (e) => {
+      const t = e.target.closest('.cc-tile'); if (!t) return;
+      App.creatingCharId = t.dataset.char;
+      renderCreateScreen();
+    });
+    $('statAlloc').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-stat]'); if (!b || b.disabled) return;
+      const id = b.dataset.stat, d = Number(b.dataset.delta);
+      if (d > 0 && App.creatingBonus <= 0) return;
+      if (d < 0 && (App.creatingAlloc[id] || 0) <= 0) return;
+      App.creatingAlloc[id] = (App.creatingAlloc[id] || 0) + d;
+      App.creatingBonus -= d;
+      renderCreateScreen();
+    });
+    $('btnCreateDesc').addEventListener('click', () => {
+      const ex = $('createDescExtra'); if (!ex) return;
+      ex.hidden = !ex.hidden;
+    });
+    $('btnCreateConfirm').addEventListener('click', confirmCreate);
+    $('btnCreateBack').addEventListener('click', closeCreate);
+    $('btnCreateBackTop').addEventListener('click', closeCreate);
+    $('nickInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') confirmCreate(); });
+    $('nickInput').addEventListener('input', () => { $('createMsg').textContent = ''; });
+
+    // ── 상단 HUD
+    $('btnMute').addEventListener('click', () => {
+      meta.muted = !meta.muted; saveMeta(); updateHud();
+      if (!meta.muted) playSfx('click'); // 사용자가 직접 켠 순간에만 첫 소리
+    });
+    $('btnMenu').addEventListener('click', () => openSheet('menu'));
+    $('btnFullscreen').addEventListener('click', () => { if (isFullscreen()) exitFullscreenSafe(); else requestFullscreenSafe(); playSfx('click'); });
+    document.addEventListener('fullscreenchange', () => { updateFullscreenBtn(); updateTitleFsBtn(); });
+    document.addEventListener('webkitfullscreenchange', () => { updateFullscreenBtn(); updateTitleFsBtn(); });
+
+    // ── v0.6 클래식 하단 HUD 채팅 탭 + 퀵 아이콘
+    $('whChatTabs').addEventListener('click', (e) => {
+      const b = e.target.closest('.wh-chat-tab'); if (!b) return;
+      App.chatTab = b.dataset.chattab;
+      updateChatLine();
+      playSfx('click');
+    });
+    $('whQuick').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-whact]'); if (!b || !App.ch) return;
+      const act = b.dataset.whact;
+      playSfx('click');
+      if (act === 'bag') openGear();
+      else if (act === 'quest') startQuestAuto();
+      else if (act === 'map') MSR_BigMap.open(App.screen === 'field' ? 'field' : 'town');
+      else if (act === 'merc') openSheet('inn');
+      else if (act === 'menu') openSheet('menu');
+    });
+
+    // ── v0.6 가방·장비 모달
+    $('gearClose').addEventListener('click', () => { playSfx('click'); closeGear(); });
+    $('gearClose2').addEventListener('click', () => { playSfx('click'); closeGear(); });
+    $('gearModal').addEventListener('click', (e) => {
+      if (e.target === $('gearModal')) { closeGear(); return; }
+      const act = e.target.closest('[data-gearact]');
+      if (act) { toggleEquip(App.gear.sel, act.dataset.gearact === 'equip'); return; }
+      const pick = e.target.closest('[data-item]');
+      if (pick) {
+        const id = pick.dataset.item;
+        if (!id) { App.gear.sel = null; renderGear(); return; }
+        App.gear.sel = id;
+        renderGear();
       }
     });
 
-    $('nationPicker').addEventListener('click', (e) => {
-      const card = e.target.closest('.nation-card'); if (!card) return;
-      App.creatingNation = card.dataset.nation;
-      App.creatingAppearance = appearanceList(App.creatingNation)[0].id;
-      playSfx('click'); renderNationPicker(); renderAppearancePicker();
-    });
-    $('appearancePicker').addEventListener('click', (e) => {
-      const card = e.target.closest('.appearance-card'); if (!card) return;
-      App.creatingAppearance = card.dataset.app; playSfx('click'); renderAppearancePicker();
-    });
-    $('btnCreateConfirm').addEventListener('click', confirmCreate);
-    $('btnCreateClose').addEventListener('click', () => { playSfx('click'); closeCreate(); });
-    $('nickInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') confirmCreate(); });
-    $('createModal').addEventListener('click', (e) => { if (e.target === $('createModal')) closeCreate(); });
-
-    // ── 상단 HUD
-    $('btnMute').addEventListener('click', () => { meta.muted = !meta.muted; saveMeta(); updateHud(); if (!meta.muted) playSfx('click'); });
-    $('btnMenu').addEventListener('click', () => openSheet('menu'));
-    $('btnFullscreen').addEventListener('click', () => { if (isFullscreen()) exitFullscreenSafe(); else requestFullscreenSafe(); playSfx('click'); });
-    document.addEventListener('fullscreenchange', updateFullscreenBtn);
-    document.addEventListener('webkitfullscreenchange', updateFullscreenBtn);
 
     // ── 메인 퀘스트 추적 위젯(마을·오픈월드) 클릭 → 자동 이동
     document.querySelectorAll('[data-quest-widget]').forEach(el => {
@@ -2049,12 +2451,7 @@
       else fadeThrough(() => { goScreen('town'); }, 120);
     });
 
-    // 키보드 접근성: 빈 슬롯 카드 Enter
-    $('slotGrid').addEventListener('keydown', (e) => {
-      if (e.key !== 'Enter' && e.key !== ' ') return;
-      const card = e.target.closest('.slot-card.is-empty'); if (!card) return;
-      e.preventDefault(); openCreate(Number(card.dataset.slot));
-    });
+    // 키보드 접근성: 빈 슬롯 카드 Enter — v0.6 카드 선택은 전역 위임으로 처리(중복 제거)
   }
 
   // ══════════════════════════════════════════════════════════
@@ -2071,25 +2468,11 @@
     cityPrice
   });
   MSR_BigMap.init({
-    town, field,
+    field,
     sfx: playSfx,
     getCityId: () => (App.ch ? App.ch.cityId : 'hanyang'),
     getQuestTarget,
-    onPickTown: (pick) => {
-      if (!App.ch || App.screen !== 'town') return;
-      App.questAuto = null;
-      if (pick.spot) { town.walkToSpot(pick.spot); playSfx('click'); }
-      else if (pick.point) town.walkToPoint(pick.point.x, pick.point.y);
-      updateGuides();
-    },
-    onPickField: (pick) => {
-      if (!App.ch || App.screen !== 'field') return;
-      App.questAuto = null;
-      if (pick.city) field.walkToCity(pick.city);
-      else if (pick.pack != null) field.walkToPack(pick.pack);
-      else if (pick.point) field.walkToPoint(pick.point.x, pick.point.y);
-      updateGuides();
-    }
+    onPick: handleMapPick
   });
 
   // ══════════════════════════════════════════════════════════
@@ -2097,13 +2480,14 @@
   // ══════════════════════════════════════════════════════════
   buildQuickDock();
   bindEvents();
-  updateTitlePill();
-  updateFullscreenBtn();
   goBoot('title');
+  updateFullscreenBtn();
+  updateTitleFsBtn();
   town.start(); field.start(); engine.start();
   setInterval(tickMarket, 4500);
   setInterval(tickVoyage, 500);
   setInterval(tickGather, 1000);
+  setInterval(tickChat, 6500);
   window.addEventListener('resize', () => {
     if (App.screen === 'town') town.resize();
     if (App.screen === 'field') field.resize();

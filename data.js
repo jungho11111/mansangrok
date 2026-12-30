@@ -14,15 +14,106 @@
   });
 
   window.MSR_DATA = {
-    version: '0.5.0',
+    version: '0.6.0',
 
-    // ── 서버 목록 (한양 서버 하나로 시작)
+    // ── 서버 목록 (v0.6: 타이틀 화면 통합 서버 선택 — 한양 운영중, 나머지 준비중)
     servers: [
-      { id: 'hanyang', name: '한양', region: '조선', desc: '조선 거점 · 거상 오픈월드', load: '원활', open: true },
-      { id: 'bukgyeong', name: '북경', region: '명', desc: '준비 중', load: '준비 중', open: false },
-      { id: 'osaka', name: '오사카', region: '일본', desc: '준비 중', load: '준비 중', open: false },
-      { id: 'goa', name: '고아', region: '인도', desc: '준비 중', load: '준비 중', open: false }
+      { id: 'hanyang', name: '한양', region: '조선', desc: '조선 거점 · 거상 오픈월드', load: '추천 · 운영중', status: '운영중', open: true },
+      { id: 'bukgyeong', name: '북경', region: '명', desc: '대륙 교역 서버', load: '준비중', status: '준비중', open: false },
+      { id: 'osaka', name: '오사카', region: '일본', desc: '해상 교역 서버', load: '준비중', status: '준비중', open: false },
+      { id: 'goa', name: '고아', region: '인도', desc: '향신 교역 서버', load: '준비중', status: '준비중', open: false }
     ],
+
+    // ── v0.6 캐릭터 생성: 4개국 × 남/녀 = 오리지널 8인 (수묵화 생성 화면 2×4 그리드)
+    createChars: [
+      { id: 'joseon_m', nation: 'joseon', nationName: '조선', sex: '남', name: '한양 상단주', portrait: 'hero_joseon', start: '한양',
+        traits: ['상재 안목 — 상재 판매 보너스 +2%', '균형 성장 — 모든 능력치 고르게 성장'],
+        desc: '거상의 길을 걷는 조선 상단의 주인공. 한양 장시에서 시작해 8도와 4개국을 누빕니다.' },
+      { id: 'joseon_f', nation: 'joseon', nationName: '조선', sex: '여', name: '한복 상녀', portrait: 'hero_joseon_f', start: '한양',
+        traits: ['눈썰미 — 신용 경험치 +5%', '민첩한 걸음 — 이동 속도 +4%'],
+        desc: '장부와 셈에 밝은 조선의 여상. 한양 저잣거리에서 상단을 일으킵니다.' },
+      { id: 'ming_m', nation: 'ming', nationName: '명', sex: '남', name: '대륙 대상주', portrait: 'hero_ming', start: '한양',
+        traits: ['대상의 안목 — 교역품 매입 1% 할인', '화포 친화 — 포격 피해 +5%'],
+        desc: '비단과 보이차를 싣고 대륙을 오가는 명의 대상. 북경 관문으로 이어지는 길을 압니다.' },
+      { id: 'ming_f', nation: 'ming', nationName: '명', sex: '여', name: '비단 상녀', portrait: 'hero_ming_f', start: '한양',
+        traits: ['비단 결 — 매도 수익 +1%', '인내심 — 최대 생명력 +4%'],
+        desc: '명 황실에 비단을 납품하던 상가의 딸. 우아한 부채결로 거래를 풀어 갑니다.' },
+      { id: 'japan_m', nation: 'japan', nationName: '일본', sex: '남', name: '해상 상단주', portrait: 'hero_japan', start: '한양',
+        traits: ['해상 감각 — 부산항 바닷길에 밝음', '결단 — 공격력 +4%'],
+        desc: '은괴와 명검을 싣고 항해하는 일본의 해상 상단. 오사카 포구로 이어지는 바닷길을 아우릅니다.' },
+      { id: 'japan_f', nation: 'japan', nationName: '일본', sex: '여', name: '오사카 상녀', portrait: 'hero_japan_f', start: '한양',
+        traits: ['주판 셈 — 교역품 매입 1% 할인', '재빠름 — 기력 회복 +5%'],
+        desc: '작은 칠함 하나를 들고 조선과 오사카를 오가는 여상. 인정과 셈이 모두 빠릅니다.' },
+      { id: 'india_m', nation: 'india', nationName: '인도', sex: '남', name: '향신 상단주', portrait: 'hero_india', start: '한양',
+        traits: ['향신 지식 — 교역품 매도 수익 +1%', '강건함 — 최대 생명력 +5%'],
+        desc: '계피 향신료를 싣고 말라바를 오가는 고아의 상단. 남방 밀림의 길을 잘 압니다.' },
+      { id: 'india_f', nation: 'india', nationName: '인도', sex: '여', name: '계피 상녀', portrait: 'hero_india_f', start: '한양',
+        traits: ['향료 조제 — 기력 회복 +5%', '침착 — 방어력 +4%'],
+        desc: '후추와 계피의 향을 알아보는 고아의 여상. 고요한 미소로 흥정을 마무리합니다.' }
+    ],
+
+    // ── v0.6 장비·가방 — 생성 즉시 지급되는 훈련생의 무기(거래불가)
+    itemSlots: [
+      { id: 'helm', name: '투구' }, { id: 'weapon', name: '무기' }, { id: 'armor', name: '갑옷' },
+      { id: 'gloves', name: '장갑' }, { id: 'boots', name: '신발' }, { id: 'trinket', name: '장신구' }
+    ],
+    items: {
+      trainer_weapon: {
+        id: 'trainer_weapon', name: '훈련생의 무기', slot: 'weapon', slotName: '무기', trade: '거래불가',
+        reqLv: 1, atk: 12, def: 0, hp: 0, mp: 0, weight: 8,
+        desc: '상단 신입에게 지급되는 수련용 목검. 손에 익는 가벼운 무게가 장점입니다.',
+        special: '장착 시 공격력 +12', icon: 'assets/art/items/trainer_weapon.png'
+      },
+      scholar_hat: {
+        id: 'scholar_hat', name: '유생의 갓', slot: 'helm', slotName: '투구', trade: '거래불가',
+        reqLv: 1, atk: 0, def: 3, hp: 20, mp: 5, weight: 3,
+        desc: '한양 성균관 유생이 쓰던 검은 갓. 먼지가 앉아 있어도 단정합니다.',
+        special: '방어력 +3 · 최대 생명력 +20', icon: 'assets/ui/guard.png'
+      },
+      hemp_armor: {
+        id: 'hemp_armor', name: '무명 도포', slot: 'armor', slotName: '갑옷', trade: '거래불가',
+        reqLv: 1, atk: 0, def: 5, hp: 30, mp: 0, weight: 6,
+        desc: '째임새가 좋은 무명 도포. 거친 길을 걷기에 알맞습니다.',
+        special: '방어력 +5 · 최대 생명력 +30', icon: 'assets/ui/defence.png'
+      }
+    },
+
+    // ── v0.6 큰 지도 검색 — NPC/임무 탭 목록
+    mapNpcs: [
+      { id: 'npc_inn', name: '주막 주모', where: '한양 마을 · 주막', hint: '용병 고용 · 장수 전직', target: { kind: 'town', spot: 'inn' } },
+      { id: 'npc_market', name: '시장 상인', where: '한양 마을 · 시장', hint: '한양 장시 교역품', target: { kind: 'town', spot: 'market' } },
+      { id: 'npc_forge', name: '대장간 장인', where: '한양 마을 · 대장간', hint: '장비 단련', target: { kind: 'town', spot: 'forge' } },
+      { id: 'npc_stall', name: '좌판 상인', where: '한양 마을 · 좌판', hint: '내 좌판', target: { kind: 'town', spot: 'stall' } },
+      { id: 'npc_post', name: '역참 마부', where: '한양 마을 · 역참', hint: '교역 지도 · 출항', target: { kind: 'town', spot: 'post' } },
+      { id: 'npc_herb', name: '약초 소녀', where: '한양 마을 · 채집밭', hint: '채집 · 채광', target: { kind: 'town', spot: 'gather' } },
+      { id: 'npc_gate', name: '한양 성문 수문장', where: '한양 성문 밖', hint: '한양 마을 입구', target: { kind: 'gate', city: 'hanyang' } },
+      { id: 'npc_incheon', name: '인천 포구지기', where: '인천 포구', hint: '서해 포구 장시', target: { kind: 'gate', city: 'incheon' } },
+      { id: 'npc_gaeseong', name: '개성 성문지기', where: '개성 성문', hint: '송악 상단 장시', target: { kind: 'gate', city: 'gaeseong' } },
+      { id: 'npc_busan', name: '부산항 선장', where: '부산항 포구', hint: '남해 포구 · 바닷길', target: { kind: 'gate', city: 'busan' } },
+      { id: 'npc_amrok', name: '압록강 관문지기', where: '압록강 관문', hint: '국경 성채', target: { kind: 'gate', city: 'amrok' } },
+      { id: 'npc_bukgyeong', name: '북경 관문지기', where: '북경 가는 관문', hint: '대륙 관문 장시', target: { kind: 'gate', city: 'bukgyeong' } },
+      { id: 'npc_osaka', name: '오사카 포구지기', where: '오사카 포구', hint: '세토 해안 장시', target: { kind: 'gate', city: 'osaka' } },
+      { id: 'npc_goa', name: '고아 포구지기', where: '고아 포구', hint: '말라바 해안 장시', target: { kind: 'gate', city: 'goa' } }
+    ],
+
+    // ── v0.6 하단 채팅 바 샘플 알림 (일반 | 상단 | 파티)
+    chatLines: {
+      general: [
+        '한양 장시에 한지와 약재가 새로 들어왔습니다.',
+        '성문 밖 남쪽 길에 들개 떼가 또 나타났다는 소문입니다.',
+        '인천 포구로 가는 길, 다리 위 바람이 셉니다.',
+        '[거상] 오늘 북경행 비단 시세가 오름세입니다.',
+        '[상인] 개성 홍삼을 한양에 실어 오면 차익이 큽니다.'
+      ],
+      guild: [
+        '상단 공지 — 훈련생의 무기는 가방에서 장착할 수 있습니다.',
+        '상단 공지 — 메인 퀘스트를 따라가면 장수 전직까지 안내합니다.'
+      ],
+      party: [
+        '파티 채팅은 아직 조용합니다.',
+        '같이 사냥할 동료를 기다리는 중입니다.'
+      ]
+    },
 
     // ── 4개국 (모든 국적이 한양 거점에서 시작)
     nations: [
