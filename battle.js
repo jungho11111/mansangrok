@@ -533,8 +533,8 @@
             u.x += (dx / dist) * u.speed * dt;
             u.y += (dy / dist) * u.speed * dt;
             u.state = 'move';
-            if (Math.random() < dt * 4) {
-              this.particles.push({ x: u.x, y: u.y + 2, vx: -dx * 0.1, vy: -8, r: 3.2, color: 'rgba(182,158,118,0.5)', life: 0.35, maxLife: 0.35 });
+            if (Math.random() < dt * 5) {
+              this.particles.push({ x: u.x, y: u.y + 2, vx: -dx * 0.1, vy: -8, r: 3.6, color: 'rgba(196,172,132,0.5)', life: 0.42, maxLife: 0.42 });
             }
             this.regenMp(u, dt);
             continue;
@@ -1033,12 +1033,12 @@
         ctx.scale(0.92, 0.92);
       }
 
-      // 선택/진영 링 + 접촉 그림자
+      // 선택/진영 링 + v0.5 부드러운 타원형 접지 그림자
       if (u.hp > 0) {
         const rx = u.role === 'cart' ? 24 : (u.role === 'beast' ? 26 : (big ? 20 : 14));
         const ry = u.role === 'cart' ? 11 : (u.role === 'beast' ? 12 : (big ? 9 : 6.4));
-        ctx.fillStyle = 'rgba(22,16,9,0.42)';
-        ctx.beginPath(); ctx.ellipse(0, 1.6, rx * 0.86, ry * 0.9, 0, 0, Math.PI * 2); ctx.fill();
+        if (window.MSR_Sprite && window.MSR_Sprite.softShadow) window.MSR_Sprite.softShadow(ctx, 0, 1.8, rx * 1.08, ry * 1.08, 0.58);
+        else { ctx.fillStyle = 'rgba(22,16,9,0.42)'; ctx.beginPath(); ctx.ellipse(0, 1.6, rx * 0.86, ry * 0.9, 0, 0, Math.PI * 2); ctx.fill(); }
         ctx.strokeStyle = selected ? '#7df2ff' : (u.team === 'ally' ? 'rgba(92,226,120,0.92)' : 'rgba(224,82,68,0.72)');
         ctx.lineWidth = selected ? 2.8 : 1.8;
         ctx.beginPath(); ctx.ellipse(0, 1.4, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();

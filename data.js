@@ -1,4 +1,4 @@
-// 『만상록(萬商錄)』 v0.3 게임 데이터 — 거상식 오픈월드 지도 (도시 선택형 스테이지 없음)
+// 『만상록(萬商錄)』 v0.5 게임 데이터 — 거상식 오픈월드 지도 (도시 선택형 스테이지 없음)
 // 4개국 8도시 · 도시간 육로/해로 연결망 · 16종 교역품 도시별 시세(특산 매입↓ / 수요 매도↑)
 // · 12기 부대(기력 회복 산수술사 + 치유 산승 포함) · 48종 용병 + 12명 장수 도감
 // · 하루 2회 360분 자동 채집/채광 · 상재 잡템 · 오픈월드 배회 몬스터 무리 8종
@@ -14,7 +14,7 @@
   });
 
   window.MSR_DATA = {
-    version: '0.3.0',
+    version: '0.5.0',
 
     // ── 서버 목록 (한양 서버 하나로 시작)
     servers: [
@@ -31,6 +31,30 @@
       { id: 'japan', name: '일본', hub: '오사카', element: '풍', seal: '日', color: '#4e7a63', motto: '해상의 상단', note: '오사카 — 해동 은괴 · 명검' },
       { id: 'india', name: '인도', hub: '고아', element: '수', seal: '印', color: '#8a5a32', motto: '향신의 상단', note: '고아 — 계피 향신료 · 목화 원단' }
     ],
+
+    // ── v0.5 캐릭터 생성: 국적별 주인공 외형 3종 (portrait_frame 안에 실제 초상화 표시)
+    appearances: {
+      joseon: [
+        { id: 'joseon_merchant', name: '한양 상단주', tag: '균형 · 상재', portrait: 'hero_joseon', desc: '거상의 길을 걷는 조선 상단의 주인공' },
+        { id: 'joseon_archer', name: '각궁 명사수', tag: '원거리 · 각궁', portrait: 'archer', desc: '바람을 읽는 조선의 각궁수' },
+        { id: 'joseon_spear', name: '장창 선봉', tag: '전열 · 장창', portrait: 'spear', desc: '긴 창으로 전열을 지키는 선봉장' }
+      ],
+      ming: [
+        { id: 'ming_leader', name: '대륙 대상단주', tag: '균형 · 교역', portrait: 'hero_ming', desc: '비단과 보이차를 싣고 오는 명의 대상' },
+        { id: 'ming_cannon', name: '화포 책사', tag: '중화기 · 포격', portrait: 'cannon', desc: '화약을 다루는 명의 포술가' },
+        { id: 'ming_shield', name: '철벽 방패수', tag: '전열 · 방패', portrait: 'shield', desc: '큰 방패로 부대를 가리는 수호자' }
+      ],
+      japan: [
+        { id: 'japan_merchant', name: '해상 상단주', tag: '균형 · 해상', portrait: 'hero_japan', desc: '은괴와 명검을 싣고 항해하는 해상 상단' },
+        { id: 'japan_gunner', name: '조총 사수', tag: '원거리 · 조총', portrait: 'gunner', desc: '오사카 상단이 고용한 조총수' },
+        { id: 'japan_cavalry', name: '기마 무사', tag: '기동 · 기병', portrait: 'cavalry', desc: '빠른 돌파력의 일본 기병' }
+      ],
+      india: [
+        { id: 'india_merchant', name: '향신 상단주', tag: '균형 · 향신', portrait: 'hero_india', desc: '계피 향신료를 싣고 말라바를 오가는 상단' },
+        { id: 'india_monk', name: '요가 수행승', tag: '치유 · 범위', portrait: 'monk', desc: '침묵과 치유의 인도 수행자' },
+        { id: 'india_mpmonk', name: '주술 술사', tag: '기력 · 도술', portrait: 'mpmonk', desc: '기력을 다루는 인도 주술사' }
+      ]
+    },
 
     // ── 아군 12기 부대 (주인공 1 + 용병 11) — spriteUrl에 정식 스프라이트를 넣으면 바로 교체됨
     initialSquad: [
@@ -71,7 +95,8 @@
       iron_ingot: { name: '무쇠 주괴', kind: 'mine', value: 220 },
       enhance_stone: { name: '강화석', kind: 'mine', value: 560 },
       promote_ticket: { name: '전직 패', kind: 'mine', value: 1900 },
-      awaken_stone: { name: '각성 영석', kind: 'both', value: 3600 }
+      awaken_stone: { name: '각성 영석', kind: 'both', value: 3600 },
+      train_book: { name: '훈련서', kind: 'etc', value: 900 }
     },
 
     // ── 하루 2회 · 360분 자동 채집/채광 (10분 단위 확정 획득)
@@ -325,7 +350,8 @@
       { id: 'gather', name: '채집·채광', sub: '하루 2회 · 360분', plaque: { x: 0.685, y: 0.165 }, walk: { x: 0.69, y: 0.18 }, hit: { x1: 0.63, y1: 0.06, x2: 0.745, y2: 0.24 } },
       { id: 'gate', name: '성문 밖', sub: '거상 오픈월드', plaque: { x: 0.815, y: 0.165 }, walk: { x: 0.78, y: 0.345 }, hit: { x1: 0.745, y1: 0.05, x2: 0.92, y2: 0.33 }, exit: true }
     ],
-    townStart: { x: 0.50, y: 0.62 },
+    townStart: { x: 0.585, y: 0.555 },
+    townPlaza: { x: 0.585, y: 0.555 },
     worldStart: { x: 69.5, y: 45.4 },
 
     // ── 지도 지역 이름표 (교역 지도 화면)

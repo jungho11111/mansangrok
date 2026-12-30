@@ -1,5 +1,5 @@
 /*
-  『만상록(萬商錄)』 v0.4 — Ahri-Studio 「East Asian Tactical UI Kit」 백지 재구축 스타일
+  『만상록(萬商錄)』 v0.5 — Ahri-Studio 「East Asian Tactical UI Kit」 스타일 (v0.4 백지 재구축 + v0.5 확장)
   · 모든 패널/버튼/초상화 틀/원형 슬롯/게이지/인장은 assets/ui/*.png 원본 픽셀 규격(9-slice) 그대로 사용
   · 화면: 타이틀 → 서버 → 3슬롯 → 한양 마을 → 거상 오픈월드 → 도시 장시 → 12인 RTS 전투 → 교역 지도/교역소
   · 가로 화면 전용 (데스크톱 1280×720 · 모바일 가로 844×390)
@@ -968,4 +968,226 @@ body[data-screen="battle"] .toast { bottom: 214px; }
   .joy-knob { width: 34px; height: 34px; margin: -17px 0 0 -17px; }
   .world-legend { left: 88px; bottom: 5px; }
   .city-card { border-width: 14px; border-image-width: 14px; }
+}
+
+/* ══════════════════════════════════════════════════════════
+   v0.5 — 전체화면 · 메인퀘스트 위젯 · 큰 지도 · 외형 선택 · 승패 두루마리 수정
+   ══════════════════════════════════════════════════════════ */
+.app-root, .app-shell { height: 100vh; height: 100dvh; }
+
+/* 상단 전체화면 토글 버튼 (컴팩트) */
+#btnFullscreen { min-width: 58px; }
+#btnFullscreen.is-active { border-image: url("assets/ui/btn_end_normal.png") 28 28 18 18 fill / 13px stretch; color: #fbe9c6; }
+
+/* 미니맵 = 큰 지도 여는 버튼 */
+button.mini-frame { padding: 0; cursor: pointer; transition: filter 0.12s ease, transform 0.08s ease; }
+button.mini-frame:hover, button.mini-frame:focus-visible { filter: brightness(1.14); }
+button.mini-frame:active { transform: translateY(1px); }
+.mini-expand {
+  position: absolute; right: 2px; bottom: 2px; z-index: 2; pointer-events: none;
+  font-size: 9px; font-weight: 700; color: #fbe9c0; padding: 1px 6px; border-radius: 4px;
+  background: rgba(24, 15, 9, 0.82); border: 1px solid rgba(201, 162, 96, 0.6);
+}
+
+/* 메인 퀘스트 추적 위젯 (한지 panel 프레임) */
+.quest-tracker {
+  position: absolute; left: 8px; top: 78px; z-index: 7; width: 214px; text-align: left; cursor: pointer;
+  padding: 4px 7px 5px; border: 7px solid transparent; border-image: url("assets/ui/panel.png") 70 fill / 7px stretch;
+  color: var(--ink-strong); filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.55));
+  transition: transform 0.08s ease, filter 0.12s ease; touch-action: manipulation;
+}
+.quest-tracker:hover, .quest-tracker:focus-visible { transform: translateY(-1px); filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.6)) brightness(1.05); }
+.quest-tracker:active { transform: translateY(0); }
+.quest-tracker.is-done { opacity: 0.94; }
+.quest-tracker.in-field { top: 80px; }
+.quest-tracker.in-city {
+  position: relative; left: auto; top: auto; width: auto; grid-column: 1 / -1; z-index: 1;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; padding: 3px 10px 4px; min-height: 0;
+}
+.quest-tracker.in-city .qt-top { flex: 0 0 auto; }
+.quest-tracker.in-city .qt-title { font-size: 14px; margin: 0; }
+.quest-tracker.in-city .qt-goal { flex: 1 1 200px; margin: 0; }
+.quest-tracker.in-city .qt-foot { margin: 0; gap: 8px; justify-content: flex-start; }
+.qt-top { display: flex; align-items: center; gap: 5px; font-size: 10px; font-weight: 700; color: #7a5a2e; letter-spacing: 0.03em; }
+.qt-code { display: inline-grid; place-items: center; min-width: 24px; height: 16px; padding: 0 5px; font-size: 10px; font-weight: 700; color: #fbead0; background: url("assets/ui/tag_seal_vermilion.png") center / 100% 100% no-repeat; }
+.qt-code.is-done { background-image: url("assets/ui/tag_seal_ink_grey.png"); }
+.qt-go { margin-left: auto; font-size: 10px; font-weight: 700; color: #9b3f32; white-space: nowrap; }
+.qt-title { font-family: var(--font-display); font-size: 15px; font-weight: 700; color: #2a180c; line-height: 1.15; margin-top: 1px; }
+.qt-goal { font-size: 11px; font-weight: 600; color: #4e3a26; line-height: 1.3; margin-top: 1px; }
+.qt-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 3px; font-size: 10.5px; font-weight: 700; }
+.qt-prog { color: #f6e9cd; padding: 1px 8px; background: url("assets/ui/tag_seal_indigo.png") center / 100% 100% no-repeat; white-space: nowrap; }
+.qt-rew { color: #7b3a22; white-space: nowrap; }
+
+/* 메인 퀘스트 튜토리얼 말풍선 (dialogue_box) */
+.quest-tutorial {
+  position: absolute; left: 50%; bottom: 124px; z-index: 11; width: min(640px, 88vw);
+  transform: translate(-50%, 8px); opacity: 0; pointer-events: none;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+.quest-tutorial.is-open { opacity: 1; pointer-events: auto; transform: translate(-50%, 0); }
+.qt-dialogue {
+  display: flex; align-items: center; gap: 8px; padding: 6px 10px; color: var(--ink-strong);
+  border: 14px solid transparent; border-image: url("assets/ui/dialogue_box.png") 52 fill / 14px 18px stretch;
+  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.55));
+}
+.qt-pf { position: relative; flex: 0 0 44px; width: 44px; height: 44px; border-radius: 50%; }
+.qt-pf img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.qt-pf i { position: absolute; inset: -3px; background: url("assets/ui/pf_frame_ally.png") center / 100% 100% no-repeat; pointer-events: none; }
+.qt-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.qt-kicker { font-size: 10px; font-weight: 700; color: #9b3f32; letter-spacing: 0.06em; }
+.qt-text strong { font-family: var(--font-display); font-size: 14.5px; color: #2a180c; line-height: 1.2; }
+.qt-text p { margin: 1px 0 0; font-size: 11px; line-height: 1.4; color: #4e3a26; font-weight: 600; }
+.qt-dialogue .a-btn { flex: 0 0 auto; }
+
+/* 캐릭터 외형 선택 (portrait_frame 안 실제 초상화) */
+.appearance-picker { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.appearance-card {
+  display: flex; align-items: center; gap: 6px; padding: 4px 6px; text-align: left;
+  border: 12px solid transparent; border-image: url("assets/ui/row_wash_hover.png") 32 fill / 12px stretch;
+  color: var(--ink-strong); transition: transform 0.08s ease;
+}
+.appearance-card.is-selected { border-image: url("assets/ui/button_hover.png") 40 fill / 12px stretch; color: #fbeed2; }
+.appearance-card.is-selected .ap-tag { color: #f1ddba; }
+.ap-pf { position: relative; width: 46px; height: 52px; flex: 0 0 46px; }
+.ap-pf-img { position: absolute; left: 12.67%; top: 20.33%; width: 77.6%; height: 66.51%; object-fit: cover; z-index: 2; }
+.ap-pf-frame { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; z-index: 1; pointer-events: none; }
+.ap-info { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.ap-name { font-size: 12px; font-weight: 700; white-space: nowrap; }
+.ap-tag { font-size: 10px; color: #6b5236; font-weight: 600; white-space: nowrap; }
+
+/* 주막: 용병 고용 · 장수 전직 탭 */
+.tut-callout {
+  position: relative; margin: 4px 0 6px; padding: 5px 8px;
+  border: 10px solid transparent; border-image: url("assets/ui/dialogue_box.png") 52 fill / 10px 14px stretch;
+  color: var(--ink-strong);
+}
+.tut-badge { display: inline-block; margin-right: 5px; font-size: 9.5px; font-weight: 700; padding: 1px 8px; color: #fbead0; background: url("assets/ui/tag_seal_vermilion.png") center / 100% 100% no-repeat; vertical-align: 1px; }
+.tut-callout b { font-family: var(--font-display); font-size: 13px; color: #2a180c; }
+.tut-callout p { margin: 2px 0 0; font-size: 11px; line-height: 1.45; color: #4e3a26; font-weight: 600; }
+.hire-grid, .promo-grid { display: grid; grid-template-columns: 1fr; gap: 5px; }
+.hire-card, .promo-card {
+  display: flex; align-items: center; gap: 8px; padding: 5px 6px; color: var(--ink-strong);
+  border: 12px solid transparent; border-image: url("assets/ui/row_wash_hover.png") 32 fill / 12px stretch;
+}
+.hire-card.is-hired, .promo-card.is-done { border-image: url("assets/ui/row_wash_on.png") 32 fill / 12px stretch; }
+.promo-card.is-ready { border-image: url("assets/ui/button.png") 40 fill / 12px stretch; }
+.hire-pf, .promo-pf { position: relative; width: 46px; height: 46px; flex: 0 0 46px; border-radius: 50%; }
+.hire-pf img, .promo-pf img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.hire-pf i, .promo-pf i { position: absolute; inset: -3px; background: url("assets/ui/pf_frame_ally.png") center / 100% 100% no-repeat; pointer-events: none; }
+.hire-main, .promo-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.hire-top, .promo-top { display: flex; align-items: center; gap: 5px; }
+.hire-name, .promo-name { font-size: 13px; font-weight: 700; }
+.hire-desc { font-size: 10.5px; color: #6b5236; line-height: 1.35; }
+.hire-cost { font-size: 11px; font-weight: 700; color: #7b3a22; }
+.promo-gen { font-size: 11.5px; font-weight: 700; color: #7b3a22; }
+.promo-card.is-ready .promo-gen { color: #2f6a4d; }
+.promo-cond { font-size: 10.5px; color: #6b5236; font-weight: 600; }
+.hire-card button, .promo-card button { flex: 0 0 auto; min-height: 32px; font-size: 11.5px; }
+.sheet-role-badge.is-gen { background-image: url("assets/ui/tag_seal_vermilion.png"); }
+
+/* 큰 지도 모달 (scroll + panel 프레임) */
+.bigmap-modal { position: absolute; inset: 0; z-index: 80; display: none; align-items: center; justify-content: center; padding: 8px; background: rgba(8, 5, 3, 0.74); }
+.bigmap-modal.is-open { display: flex; }
+.bigmap-card { width: min(1060px, 96vw); height: min(640px, 94vh); height: min(640px, 94dvh); display: flex; flex-direction: column; padding: 8px 6px 4px; }
+.bigmap-head { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; padding-bottom: 4px; border-bottom: 1px solid rgba(122, 90, 46, 0.5); }
+.bigmap-title { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.bigmap-kicker { font-size: 10.5px; font-weight: 700; color: #8a5a2a; letter-spacing: 0.06em; white-space: nowrap; }
+.bigmap-title h3 { margin: 0; font-family: var(--font-display); font-size: 18px; color: var(--ink-strong); white-space: nowrap; }
+.bigmap-legend { display: flex; gap: 6px; flex-wrap: wrap; margin-left: auto; }
+.bigmap-legend span { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 700; color: #4e3a26; white-space: nowrap; }
+.lg-dot.is-quest { background: #f6d06e; box-shadow: 0 0 0 1.5px rgba(40, 22, 8, 0.7); }
+.bigmap-head .a-btn { flex: 0 0 auto; }
+.bigmap-stage { position: relative; flex: 1 1 auto; min-height: 0; margin: 4px 0; background: #171009; overflow: hidden; border: 6px solid transparent; border-image: url("assets/ui/panel.png") 70 fill / 6px stretch; }
+#bigMapCanvas { display: block; width: 100%; height: 100%; touch-action: manipulation; }
+.bigmap-foot { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 10.5px; font-weight: 600; color: #6b5236; min-height: 15px; }
+.bigmap-tip { color: #9b3f32; font-weight: 700; text-align: right; }
+
+/* 승리/패배 두루마리 — 화면 전체를 덮는 고정 오버레이로 바꿔 버튼 잘림 0 (844×320 포함) */
+.battle-banner {
+  position: fixed; inset: 0; z-index: 70; padding: calc(6px + var(--safe-t)) 10px calc(6px + var(--safe-b));
+  background: rgba(8, 5, 3, 0.66);
+}
+.banner-card { max-height: 100%; overflow-y: auto; overscroll-behavior: contain; }
+/* 두루마리 열려 있는 동안 토스트는 상단으로 올려 버튼을 가리지 않게 */
+body.banner-open .toast { bottom: auto; top: calc(46px + var(--safe-t)); }
+
+@media (max-width: 980px) {
+  .quest-tracker { top: 70px; width: 188px; padding: 3px 6px 4px; }
+  .quest-tracker.in-field { top: 72px; }
+  .qt-title { font-size: 13.5px; }
+  .qt-goal { font-size: 10px; }
+  .qt-foot { font-size: 10px; margin-top: 2px; }
+  .world-home { top: 166px; }
+  .quest-tutorial { bottom: 100px; width: min(560px, 88vw); }
+  .qt-dialogue { padding: 4px 8px; border-width: 11px; border-image-width: 11px 14px; gap: 6px; }
+  .qt-pf { flex-basis: 36px; width: 36px; height: 36px; }
+  .qt-text strong { font-size: 13px; }
+  .qt-text p { font-size: 10.5px; }
+  .appearance-card { padding: 3px 4px; gap: 4px; border-width: 10px; }
+  .ap-pf { width: 38px; height: 43px; flex-basis: 38px; }
+  .ap-name { font-size: 11px; }
+  .ap-tag { font-size: 9.5px; }
+  .bigmap-card { padding: 2px 4px; }
+  .bigmap-title h3 { font-size: 15px; }
+  .bigmap-legend span { font-size: 9px; }
+  .bigmap-foot { font-size: 9.5px; }
+  #btnFullscreen { min-width: 50px; }
+}
+
+@media (max-height: 460px) {
+  .quest-tracker { top: 62px; width: 174px; padding: 2px 5px 3px; border-width: 6px; }
+  .quest-tracker.in-field { top: 64px; }
+  .quest-tracker.in-city { width: auto; padding: 2px 8px 3px; border-width: 6px; }
+  .quest-tracker.in-city .qt-title { font-size: 13px; }
+  .qt-code { height: 14px; min-width: 22px; font-size: 9px; }
+  .qt-title { font-size: 12.5px; }
+  .qt-goal { font-size: 9.5px; }
+  .qt-foot { font-size: 9.5px; margin-top: 1px; }
+  .world-home { top: 150px; }
+  .quest-tutorial { bottom: 96px; left: auto; right: 8px; width: min(540px, 66vw); transform: translateY(8px); }
+  .quest-tutorial.is-open { transform: translateY(0); }
+  body.banner-open .toast { top: calc(44px + var(--safe-t)); }
+  .qt-dialogue { padding: 2px 6px; border-width: 9px; border-image-width: 9px 12px; }
+  .qt-pf { flex-basis: 30px; width: 30px; height: 30px; }
+  .qt-text strong { font-size: 12px; }
+  .qt-text p { font-size: 9.5px; line-height: 1.35; }
+  .create-card { padding: 4px 6px; }
+  .create-section { margin-top: 3px; }
+  .create-label { margin-bottom: 2px; font-size: 11px; }
+  .nation-pf { width: 28px; height: 28px; }
+  .nation-motto { display: none; }
+  .nation-card { padding: 3px 2px 4px; border-width: 9px; }
+  .ap-pf { width: 30px; height: 34px; flex-basis: 30px; }
+  .ap-name { font-size: 10.5px; }
+  .ap-tag { font-size: 9px; }
+  .appearance-card { border-width: 9px; padding: 2px 4px; }
+
+  /* 승패 두루마리: 844×320(주소창 있는 안드로이드 크롬)에서도 4개 보상 칩 + 버튼 전부 한눈에 */
+  .battle-banner { padding: 4px 8px; }
+  .banner-card {
+    width: min(660px, 96vw); max-height: 100%; overflow-y: auto;
+    padding: 2px 84px 4px 10px; border-width: 16px; border-image-width: 16px 14px;
+  }
+  .banner-seal { width: 44px; height: 40px; right: 4px; top: 4px; }
+  .banner-seal-text { font-size: 21px; }
+  .banner-card h2 { font-size: 15.5px; margin-bottom: 1px; }
+  .banner-card p { font-size: 10.5px; line-height: 1.35; margin-bottom: 3px; }
+  .banner-rewards { gap: 4px; margin-bottom: 4px; }
+  .reward-chip { min-height: 21px; font-size: 10.5px; padding: 1px 12px; }
+  .banner-actions { gap: 5px; }
+  .banner-actions :is(.a-btn, .btn-jade, .btn-vermilion, .btn-ghost) { min-height: 30px; font-size: 11.5px; padding: 0 6px; border-width: 13px; }
+  .bigmap-card { height: 96vh; height: 96dvh; padding: 0 2px 2px; }
+  .bigmap-head { padding-bottom: 2px; }
+  .bigmap-title h3 { font-size: 13.5px; }
+  .bigmap-kicker { font-size: 9px; }
+  .bigmap-legend span { font-size: 8.5px; }
+  .bigmap-stage { margin: 2px 0; }
+  .bigmap-foot { min-height: 13px; font-size: 8.5px; }
+  .bigmap-card .a-btn.is-small { min-height: 24px; border-width: 10px; border-image-width: 10px; font-size: 10px; }
+  .tut-callout { margin: 2px 0 4px; padding: 3px 6px; border-width: 8px; border-image-width: 8px 11px; }
+  .tut-callout p { font-size: 10px; line-height: 1.35; }
+  .hire-card, .promo-card { padding: 3px 5px; border-width: 10px; }
+  .hire-pf, .promo-pf { width: 36px; height: 36px; flex-basis: 36px; }
+  .hire-desc { font-size: 9.5px; }
+  .hire-card button, .promo-card button { min-height: 28px; font-size: 10.5px; }
 }

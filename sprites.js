@@ -992,13 +992,48 @@
   // ══════════════════════════════════════════════════════════════
   //  PUBLIC
   // ══════════════════════════════════════════════════════════════
+  // v0.5: 그림 있는 PNG 스프라이트 그리기 — 이동 중이면 4프레임 걷기 시트(_walk)를 재생한다
+  function drawSpriteKey(ctx, key, o) {
+    const ART = window.MSR_ART;
+    const s = ART.SPRITE_SIZE[key] || 56;
+    if (o && o.moving) {
+      const sheet = ART.walkSheet(key);
+      if (sheet) {
+        const frames = ART.WALK_FRAMES[key] || 4;
+        const fw = sheet.naturalWidth / frames, fh = sheet.naturalHeight;
+        const f = ART.walkFrame(o.phase || 0) % frames;
+        ctx.drawImage(sheet, f * fw, 0, fw, fh, -s / 2, -s, s, s);
+        return true;
+      }
+    }
+    const im = ART.spriteImage(key);
+    if (im) { ctx.drawImage(im, -s / 2, -s, s, s); return true; }
+    return false;
+  }
+
+  // v0.5: 모든 캐릭터 발밑에 깔리는 부드러운 타원형 접지 그림자 (가장자리로 갈수록 투명)
+  function softShadow(ctx, cx, cy, rx, ry, alpha) {
+    const a = alpha == null ? 0.5 : alpha;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(1, ry / Math.max(1, rx));
+    const g = ctx.createRadialGradient(0, 0, rx * 0.12, 0, 0, rx);
+    g.addColorStop(0, `rgba(13,8,4,${a})`);
+    g.addColorStop(0.5, `rgba(13,8,4,${(a * 0.66).toFixed(3)})`);
+    g.addColorStop(0.82, `rgba(13,8,4,${(a * 0.22).toFixed(3)})`);
+    g.addColorStop(1, 'rgba(13,8,4,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(0, 0, rx, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
   function unit(ctx, role, o) {
     o = o || {};
     // v0.4: 회화풍 PNG 스프라이트(assets/art/sprites)가 로드돼 있으면 그것을 그린다. (절차형은 폴백)
+    // v0.5: 주인공(hero)은 이동 중 4프레임 걷기 시트(hero_walk.png)로 재생
     if (window.MSR_ART) {
       const key = window.MSR_ART.spriteKeyForRole(role, o.variant);
-      const im = window.MSR_ART.spriteImage(key);
-      if (im) { const s = window.MSR_ART.SPRITE_SIZE[key] || 56; ctx.drawImage(im, -s / 2, -s, s, s); return; }
+      if (key && drawSpriteKey(ctx, key, o)) return;
     }
     switch (role) {
       case 'hero': return drawHumanoid(ctx, STYLES.hero, o);
@@ -1028,10 +1063,7 @@
 
   // 마을 주인공 상인: 남색 한복 + 검은 갓 (v0.4 회화 스프라이트 'hero')
   function merchant(ctx, o) {
-    if (window.MSR_ART) {
-      const im = window.MSR_ART.spriteImage('hero');
-      if (im) { const s = window.MSR_ART.SPRITE_SIZE.hero || 64; ctx.drawImage(im, -s / 2, -s, s, s); return; }
-    }
+    if (window.MSR_ART && drawSpriteKey(ctx, 'hero', o || {})) return;
     drawHumanoid(ctx, STYLES.hero, { ...o, scale: 1.42 });
   }
 
@@ -1057,5 +1089,5 @@
     drawHumanoid(ctx, H, { ...o, attackAnim: 0 });
   }
 
-  window.MSR_Sprite = { unit, merchant, villager, STYLES };
+  window.MSR_Sprite = { unit, merchant, villager, STYLES, softShadow };
 })();

@@ -1,4 +1,4 @@
-// 『만상록(萬商錄)』 v0.3 2D 쿼터뷰 걷는 한양 마을 (town.js)
+// 『만상록(萬商錄)』 v0.5 2D 쿼터뷰 걷는 한양 마을 (town.js)
 // - 탭 이동(A* 격자 길찾기 + 얇은 초록 발밑 링 + 초록 점선 경로 + 목적지 점)
 // - 핫스팟: 주막 / 시장 / 대장간 / 좌판 / 역참 / 채집·채광 / 성문 밖 (캔버스 탭 + 모서리 퀵이동)
 // - 우상단 사각 미니맵: 초록 점(플레이어) + 노란 점(NPC)
@@ -211,12 +211,18 @@
         hitPx: s.hit ? [s.hit.x1 * WORLD_W, s.hit.y1 * WORLD_H, s.hit.x2 * WORLD_W, s.hit.y2 * WORLD_H] : null
       }));
 
-      const st = D.townStart;
+      const st = D.townPlaza || D.townStart;
+      this.plaza = { x: st.x * WORLD_W, y: st.y * WORLD_H };
       this.player = {
-        x: st.x * WORLD_W, y: st.y * WORLD_H, dir: 1, phase: 0, moving: false,
+        x: this.plaza.x, y: this.plaza.y, dir: 1, phase: 0, moving: false,
         path: [], target: null, pendingSpot: null
       };
       this.speed = 168;
+      // v0.5: 흙먼지 파티클 · 부드러운 카메라 포커스 · 퀘스트 목표 가이드 마커
+      this.dust = [];
+      this.dustAcc = 0;
+      this.cam = { x: WORLD_W / 2, y: WORLD_H / 2, zoom: 1 };
+      this.guide = null;
       // v0.4: 가상 조이스틱(왼쪽 아래) + WASD/방향키
       this.joyState = (window.MSR_Joystick && document.getElementById('townJoystick'))
         ? window.MSR_Joystick.create(document.getElementById('townJoystick'))
@@ -264,6 +270,7 @@
         if (!this.active) return;
         const p = toWorld(e);
         if (p.x < -20 || p.y < -20 || p.x > WORLD_W + 20 || p.y > WORLD_H + 20) return;
+        this.cb.onManual && this.cb.onManual('tap');
         const hit = this.spotAt(p.x, p.y);
         if (hit) {
           this.walkToSpot(hit.id);
@@ -271,16 +278,37 @@
           return;
         }
         // 지형 탭 → 그 자리로 걸어간다
-        const dest = this.nav.nearestFree(
-          Math.max(20, Math.min(WORLD_W - 20, p.x)),
-          Math.max(30, Math.min(WORLD_H - 14, p.y)), 10
-        );
-        if (!dest) return;
-        this.player.path = this.nav.findPath(this.player.x, this.player.y, dest.x, dest.y);
-        this.player.target = this.player.path.length ? this.player.path[this.player.path.length - 1] : null;
-        this.player.pendingSpot = null;
-        if (this.player.path.length) this.cb.sfx && this.cb.sfx('step');
+        this.walkToPoint(p.x, p.y);
       });
+    }
+
+    // v0.5: 지형 좌표로 자동 걷기 (A* 경로 + 초록 점선)
+    walkToPoint(x, y) {
+      const dest = this.nav.nearestFree(
+        Math.max(20, Math.min(WORLD_W - 20, x)),
+        Math.max(30, Math.min(WORLD_H - 14, y)), 10
+      );
+      this.player.pendingSpot = null;
+      if (!dest) return false;
+      this.player.path = this.nav.findPath(this.player.x, this.player.y, dest.x, dest.y);
+      this.player.target = this.player.path.length ? this.player.path[this.player.path.length - 1] : null;
+      if (this.player.path.length) this.cb.sfx && this.cb.sfx('step');
+      return this.player.path.length > 0;
+    }
+
+    // v0.5: 목표 가이드 마커 (자동 이동/퀘스트 목적지)
+    setGuide(x, y, label) {
+      if (x == null) { this.guide = null; return; }
+      this.guide = { x, y, label: label || '목표' };
+    }
+
+    // v0.5: 중앙 광장 스폰 + 카메라가 주인공에게 부드럽게 포커스
+    spawnAtPlaza() {
+      const free = this.nav.nearestFree(this.plaza.x, this.plaza.y, 6) || this.plaza;
+      const P = this.player;
+      P.x = free.x; P.y = free.y; P.path = []; P.target = null; P.pendingSpot = null; P.moving = false; P.dir = 1; P.phase = 0;
+      this.cam.zoom = 1.18; this.cam.x = P.x; this.cam.y = P.y;
+      this.applyCamera();
     }
 
     // 화면 좌표 → 핫스팟 (명패 또는 건물 영역)
@@ -344,10 +372,8 @@
       this.canvas.width = Math.round(this.view.w * dpr);
       this.canvas.height = Math.round(this.view.h * dpr);
       this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      // cover 스케일
-      this.view.scale = Math.max(this.view.w / WORLD_W, this.view.h / WORLD_H);
-      this.view.ox = (this.view.w - WORLD_W * this.view.scale) / 2;
-      this.view.oy = (this.view.h - WORLD_H * this.view.scale) / 2;
+      // cover 스케일 + v0.5 카메라(줌·중심) 반영
+      this.applyCamera();
 
       const mrect = this.mini.parentElement ? this.mini.parentElement.getBoundingClientRect() : { width: 0, height: 0 };
       if (mrect.width > 0 && mrect.height > 0) {
@@ -355,6 +381,17 @@
         this.mini.height = Math.round(mrect.height * dpr);
         this.mctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       }
+    }
+
+    // v0.5: 스케일(cover × zoom)과 중심(cam)으로 화면 오프셋 계산 (월드 밖으로는 비워지지 않게 클램프)
+    applyCamera() {
+      const { w, h } = this.view;
+      const sc = Math.max(w / WORLD_W, h / WORLD_H) * (this.cam.zoom || 1);
+      let ox = w / 2 - this.cam.x * sc;
+      let oy = h / 2 - this.cam.y * sc;
+      ox = Math.min(0, Math.max(w - WORLD_W * sc, ox));
+      oy = Math.min(0, Math.max(h - WORLD_H * sc, oy));
+      this.view.scale = sc; this.view.ox = ox; this.view.oy = oy;
     }
 
     setActive(on) {
@@ -384,11 +421,14 @@
       this.time += dt;
       const P = this.player;
       P.moving = false;
+      let movedDist = 0;
       const jx = (this.joyState.active ? this.joyState.x : 0) + this.keys.x;
       const jy = (this.joyState.active ? this.joyState.y : 0) + this.keys.y;
       const jm = Math.hypot(jx, jy);
       if (jm > 0.14) {
         // v0.4 가상 조이스틱 / WASD: 진행 중인 A* 경로를 끊고 즉시 360° 이동 (축 분리 충돌 클램프)
+        // v0.5: 조이스틱을 밀면 퀘스트 자동 이동 즉시 취소 (유저 제어 우선)
+        if (P.path.length || P.pendingSpot) this.cb.onManual && this.cb.onManual('joy');
         P.path = []; P.target = null; P.pendingSpot = null;
         const mag = Math.min(1, jm);
         const spd = this.speed * mag;
@@ -397,6 +437,7 @@
         let tx = P.x, ty = P.y;
         if (nx > 16 && nx < WORLD_W - 16 && this.nav.isFreeAt(nx, P.y)) tx = nx;
         if (ny > 26 && ny < WORLD_H - 8 && this.nav.isFreeAt(tx, ny)) ty = ny;
+        movedDist += Math.hypot(tx - P.x, ty - P.y);
         P.x = tx; P.y = ty;
         P.dir = jx >= 0 ? 1 : -1;
         P.phase += spd * dt * 0.075;
@@ -408,6 +449,7 @@
           const dx = wp.x - P.x, dy = wp.y - P.y;
           const d = Math.hypot(dx, dy);
           if (d <= step) {
+            movedDist += d;
             P.x = wp.x; P.y = wp.y;
             step -= d;
             P.path.shift();
@@ -416,6 +458,7 @@
             P.y += (dy / d) * step;
             P.dir = dx >= 0 ? 1 : -1;
             P.phase += step * 0.075;
+            movedDist += step;
             P.moving = true;
             step = 0;
           }
@@ -440,6 +483,23 @@
       }
       if (!P.moving) P.phase += dt * 1.6;
 
+      // v0.5: 이동 거리 누적(퀘스트 Q1) + 발밑 흙먼지 퍼프
+      if (movedDist > 0) {
+        this.cb.onMove && this.cb.onMove(movedDist);
+        this.dustAcc += movedDist;
+        while (this.dustAcc > 24) {
+          this.dustAcc -= 24;
+          this.emitDust(P.x - P.dir * 5 + (Math.random() - 0.5) * 5, P.y + 0.5 + Math.random() * 1.6, -P.dir, 1);
+        }
+      } else {
+        this.dustAcc = 0;
+      }
+      for (let i = this.dust.length - 1; i >= 0; i--) {
+        const d = this.dust[i];
+        d.life -= dt; d.x += d.vx * dt; d.y += d.vy * dt; d.vy += 9 * dt; d.vx *= Math.pow(0.2, dt);
+        if (d.life <= 0) this.dust.splice(i, 1);
+      }
+
       // NPC 배회
       for (const n of this.npcs) {
         if (n.path.length) {
@@ -453,6 +513,11 @@
           }
           n.moving = n.path.length > 0;
           if (!n.path.length) n.wait = 1.6 + Math.random() * 4.2;
+          n.dustAcc = (n.dustAcc || 0) + n.speed * dt;
+          if (n.moving && n.dustAcc > 42) {
+            n.dustAcc = 0;
+            this.emitDust(n.x - n.dir * 4, n.y + 0.5, -n.dir, 0.7);
+          }
         } else {
           n.moving = false;
           n.wait -= dt;
@@ -467,6 +532,27 @@
           }
         }
       }
+
+      // v0.5: 부드러운 카메라 포커스 (진입 시 줌인 → 전체 지도로 천천히 복귀)
+      if (this.cam.zoom > 1.002) this.cam.zoom += (1 - this.cam.zoom) * (1 - Math.pow(0.16, dt));
+      else this.cam.zoom = 1;
+      const tx = this.cam.zoom > 1.01 ? P.x : WORLD_W / 2;
+      const ty = this.cam.zoom > 1.01 ? P.y : WORLD_H / 2;
+      const ck = 1 - Math.pow(0.02, dt);
+      this.cam.x += (tx - this.cam.x) * ck;
+      this.cam.y += (ty - this.cam.y) * ck;
+      this.applyCamera();
+    }
+
+    emitDust(x, y, dir, scale) {
+      const s = scale || 1;
+      this.dust.push({
+        x, y,
+        vx: dir * (8 + Math.random() * 14) * s,
+        vy: -(4 + Math.random() * 9) * s,
+        r: (2.2 + Math.random() * 2.4) * s,
+        life: 0.34 + Math.random() * 0.2, maxLife: 0.54
+      });
     }
 
     render() {
@@ -513,6 +599,26 @@
       }
 
       // Y 정렬: NPC + 플레이어
+      const soft = (window.MSR_Sprite && window.MSR_Sprite.softShadow) ? window.MSR_Sprite.softShadow : null;
+      const drawShadow = (rx, ry, a) => {
+        if (soft) soft(ctx, 0, 1.4, rx, ry, a);
+        else { ctx.fillStyle = `rgba(16,10,6,${a})`; ctx.beginPath(); ctx.ellipse(0, 1.2, rx * 0.72, ry * 0.85, 0, 0, Math.PI * 2); ctx.fill(); }
+      };
+
+      // v0.5: 발밑 흙먼지 퍼프 (캐릭터 뒤 레이어)
+      for (const d of this.dust) {
+        const t = Math.max(0, d.life / d.maxLife);
+        ctx.save();
+        ctx.globalAlpha = t * 0.5;
+        const g = ctx.createRadialGradient(d.x, d.y, 0, d.x, d.y, d.r * (1.7 - t * 0.7));
+        g.addColorStop(0, 'rgba(214,190,150,0.75)');
+        g.addColorStop(0.6, 'rgba(190,164,124,0.42)');
+        g.addColorStop(1, 'rgba(180,154,116,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(d.x, d.y, d.r * (1.7 - t * 0.7), 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+
       const ents = [];
       for (const n of this.npcs) ents.push({ y: n.y, kind: 'npc', ref: n });
       ents.push({ y: P.y, kind: 'player', ref: P });
@@ -523,17 +629,22 @@
           const n = e.ref;
           ctx.save();
           ctx.translate(n.x, n.y);
-          // 접촉 그림자
-          ctx.fillStyle = 'rgba(20,14,8,0.34)';
-          ctx.beginPath(); ctx.ellipse(0, 1, 13, 5.2, 0, 0, Math.PI * 2); ctx.fill();
-          const bob = n.moving ? Math.abs(Math.sin(n.phase)) * 1.4 : 0;
+          // v0.5: 부드러운 타원형 접지 그림자
+          drawShadow(17, 7.2, 0.46);
+          const bob = n.moving ? Math.abs(Math.sin(n.phase)) * 1.4 : Math.sin(n.phase * 0.9) * 0.35;
           ctx.translate(0, -bob);
           ctx.scale(n.dir, 1);
+          // v0.5: 걸을 때 경쾌한 보폭 기울임
+          if (n.moving) ctx.rotate(Math.sin(n.phase) * 0.045);
           if (window.MSR_Sprite) window.MSR_Sprite.villager(ctx, n.look, { phase: n.phase, moving: n.moving, time: this.time });
           ctx.restore();
         } else {
           ctx.save();
           ctx.translate(P.x, P.y);
+          const bob = P.moving ? Math.abs(Math.sin(P.phase)) * 1.3 : Math.sin(P.phase * 0.8) * 0.5;
+          const sh = 1 - bob * 0.035;
+          // v0.5: 부드러운 타원형 접지 그림자 (발밑에 붙어 떠 보이지 않게)
+          drawShadow(22 * sh, 9.4 * sh, 0.55);
           // 발밑 얇은 초록 링
           ctx.save();
           ctx.strokeStyle = 'rgba(104,238,132,0.95)';
@@ -543,15 +654,37 @@
           ctx.lineWidth = 4.4;
           ctx.beginPath(); ctx.ellipse(0, 1.5, 15, 6.6, 0, 0, Math.PI * 2); ctx.stroke();
           ctx.restore();
-          // 접촉 그림자
-          ctx.fillStyle = 'rgba(18,12,7,0.4)';
-          ctx.beginPath(); ctx.ellipse(0, 1.2, 12, 4.8, 0, 0, Math.PI * 2); ctx.fill();
-          const bob = P.moving ? Math.abs(Math.sin(P.phase)) * 1.6 : Math.sin(P.phase * 0.8) * 0.5;
           ctx.translate(0, -bob);
           ctx.scale(P.dir, 1);
+          // v0.5: 걷기 보폭 스쿼시·스트레치(기울임) — 4프레임 걷기 시트와 함께 경쾌하게
+          if (P.moving) ctx.rotate(Math.sin(P.phase) * 0.055);
           if (window.MSR_Sprite) window.MSR_Sprite.merchant(ctx, { phase: P.phase, moving: P.moving, time: this.time });
           ctx.restore();
         }
+      }
+
+      // v0.5: 퀘스트 목표 가이드 마커 (금빛 펄스 링 + 기둥)
+      if (this.guide) {
+        const gx = this.guide.x, gy = this.guide.y;
+        const pu = 0.5 + 0.5 * Math.sin(this.time * 4.4);
+        ctx.save();
+        ctx.strokeStyle = `rgba(246,208,110,${(0.55 + 0.4 * pu).toFixed(2)})`;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.ellipse(gx, gy, 17 + pu * 6, 7.6 + pu * 2.6, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = `rgba(246,208,110,${(0.16 + 0.18 * pu).toFixed(2)})`;
+        ctx.beginPath(); ctx.ellipse(gx, gy, 15 + pu * 6, 6.6 + pu * 2.6, 0, 0, Math.PI * 2); ctx.fill();
+        // 위에서 내려오는 화살표
+        const ay = gy - 46 - pu * 4;
+        ctx.fillStyle = '#f6d06e'; ctx.strokeStyle = 'rgba(40,22,8,0.8)'; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.moveTo(gx - 6, ay); ctx.lineTo(gx + 6, ay); ctx.lineTo(gx, ay + 9); ctx.closePath(); ctx.fill(); ctx.stroke();
+        // 라벨
+        ctx.font = "700 11px 'Pretendard', sans-serif";
+        const tw = ctx.measureText(this.guide.label).width + 20;
+        ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(gx - tw / 2, ay - 20, tw, 19, 5); else ctx.rect(gx - tw / 2, ay - 20, tw, 19);
+        ctx.fillStyle = 'rgba(46,27,12,0.92)'; ctx.fill(); ctx.strokeStyle = '#f6d06e'; ctx.lineWidth = 1.2; ctx.stroke();
+        ctx.fillStyle = '#fbe9c0'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(this.guide.label, gx, ay - 10);
+        ctx.restore();
       }
 
       // 핫스팟 명패 — 하단 퀵이동 독 영역 계산 (명패가 독 뒤로 숨지 않게 위로 들어올림)
@@ -639,6 +772,12 @@
       }
       // 플레이어 초록 점
       const pp = toMini(this.player.x, this.player.y);
+      // v0.5: 퀘스트 목표 금빛 점
+      if (this.guide) {
+        const gp = toMini(this.guide.x, this.guide.y);
+        m.strokeStyle = '#f6d06e'; m.lineWidth = 1.6;
+        m.beginPath(); m.arc(gp.x, gp.y, Math.max(3.2, mw * 0.032), 0, Math.PI * 2); m.stroke();
+      }
       m.fillStyle = '#74ff8c';
       m.strokeStyle = '#0f2a15'; m.lineWidth = 1.4;
       m.beginPath(); m.arc(Math.max(3, Math.min(mw - 3, pp.x)), Math.max(3, Math.min(mh - 3, pp.y)), Math.max(3.4, mw * 0.036), 0, Math.PI * 2); m.fill(); m.stroke();

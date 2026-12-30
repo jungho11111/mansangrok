@@ -54,6 +54,8 @@
     enhance_stone: 'crit', promote_ticket: 'merit', awaken_stone: 'exp'
   };
   const NATION_HERO = { joseon: 'hero_joseon', ming: 'hero_ming', japan: 'hero_japan', india: 'hero_india' };
+  // v0.5: 4프레임 걷기 스프라이트 시트 (가로 4칸 × 256px, 투명 배경) — 프레임 순서: 접지→통과→반대 접지→반대 통과
+  const WALK_FRAMES = { hero: 4 };
 
   const cache = {};
   function img(path) {
@@ -79,8 +81,19 @@
     const key = ROLE_SPRITE[keyOrRole] || keyOrRole;
     return SPRITE_SIZE[key] || 56;
   }
+  function walkSheet(key) {
+    if (!WALK_FRAMES[key]) return null;
+    const im = img(SPRITE + key + '_walk.png');
+    return im && im.complete && im.naturalWidth > 0 ? im : null;
+  }
+  // phase(rad) → 0..3 프레임. 한 바퀴(2π)에 4프레임
+  function walkFrame(phase) {
+    const p = ((phase || 0) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+    return Math.floor(p / (Math.PI / 2)) % 4;
+  }
   function preloadSprites() {
     Object.keys(SPRITE_SIZE).forEach(k => img(SPRITE + k + '.png'));
+    Object.keys(WALK_FRAMES).forEach(k => img(SPRITE + k + '_walk.png'));
   }
 
   // ── 브러시 숫자(n0/n1/n2 0~9)
@@ -121,9 +134,9 @@
   window.MSR_ART = {
     UI, PORTRAIT, GOODS, SPRITE,
     ROLE_PORTRAIT, ROLE_SPRITE, SPRITE_SIZE, ROLE_CREST, SPOT_ICON, SKILL_ICON, CMD_ICON, STAMP,
-    GOOD_IDS, JUNK_ICON, MAT_ICON, NATION_HERO,
+    GOOD_IDS, JUNK_ICON, MAT_ICON, NATION_HERO, WALK_FRAMES,
     img, ready, ui, iconTag, crestTag, portraitPath, rolePortraitPath, goodIconTag, crestForTag,
-    spriteKeyForRole, spriteImage, spriteHeight,
+    spriteKeyForRole, spriteImage, spriteHeight, walkSheet, walkFrame,
     digitImage, preloadSprites, preloadDigits,
     goodsUrl: (id) => GOODS + id + '.png'
   };
