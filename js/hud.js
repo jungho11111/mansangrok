@@ -117,6 +117,12 @@ window.MSR = window.MSR || {};
         $('btnSound').textContent = on ? '소리 켬' : '소리 끔';
         if (on) U.Snd.click();
       });
+      // 전체화면 토글 (미지원 브라우저 안전 가드 — MSR.boot.toggleFullscreen)
+      const fsBtn = $('btnFullscreen');
+      if (fsBtn) fsBtn.addEventListener('click', () => {
+        U.Snd.click();
+        if (MSR.boot && MSR.boot.toggleFullscreen) MSR.boot.toggleFullscreen();
+      });
       // 도감 / 메뉴 버튼
       $('btnCodex').addEventListener('click', () => MSR.codex && MSR.codex.open('monster'));
       document.querySelectorAll('.bar-btn').forEach((b) => {

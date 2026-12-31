@@ -4,10 +4,122 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>만상록 萬商錄 — 한양 들판</title>
+<meta name="theme-color" content="#1e1610">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="만상록">
+<meta name="description" content="만상록 (萬商錄) — 조선·명·일본·인도 거상 오픈월드">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="assets/ui/favicon.png">
+<link rel="apple-touch-icon" href="assets/ui/icon-192.png">
 <link rel="stylesheet" href="css/game.css">
+<link rel="stylesheet" href="css/boot.css">
 </head>
 <body>
 <div id="game"></div>
+
+<!-- ───────────── 타이틀 → 서버 → 3슬롯 → 캐릭터 생성 오버레이 ───────────── -->
+<section class="boot-layer" id="bootLayer" aria-label="만상록 입장">
+
+  <!-- 1. 타이틀 + 서버 선택 -->
+  <div class="boot-screen is-active" data-boot="title" id="bootTitle">
+    <div class="ts-split">
+      <div class="ts-left" aria-hidden="true">
+        <img class="ts-art" src="assets/art/title_group.jpg" alt="">
+        <div class="ts-left-shade"></div>
+      </div>
+      <div class="ts-right">
+        <div class="ts-logo">
+          <span class="ts-logo-seal">萬商</span>
+          <div class="ts-logo-text">
+            <h1 class="ts-logo-hanja">萬商錄</h1>
+            <div class="ts-logo-sub"><span class="ts-logo-kr">만상록</span><span class="ts-ver">v1</span></div>
+          </div>
+        </div>
+        <div class="ts-servers lacquer-box" id="serverList" role="listbox" aria-label="서버 목록"></div>
+        <div class="ts-actions">
+          <button type="button" class="btn-jade" id="btnConnect">게임 시작</button>
+          <button type="button" class="a-btn" id="btnTitleFs">전체화면</button>
+        </div>
+      </div>
+    </div>
+    <div class="ts-foot">© 만상록 · 조선·명·일본·인도 거상 오픈월드</div>
+  </div>
+
+  <!-- 2. 3슬롯 캐릭터 선택 -->
+  <div class="boot-screen" data-boot="chars" id="bootChars">
+    <div class="cs-bg" aria-hidden="true"></div>
+    <div class="cs-frame">
+      <div class="cs-top">
+        <div class="cs-top-left">
+          <span class="cs-srv" id="charsServerName">한양 서버</span>
+          <span class="cs-count" id="charsCount">캐릭터 0 / 3</span>
+        </div>
+        <div class="cs-logo">萬商錄 <small>만상록</small></div>
+      </div>
+      <div class="cs-slots" id="slotGrid"></div>
+      <div class="cs-account"><span class="cs-account-k">전장 금액</span><span class="cs-account-v" id="slotTotalGold">0냥</span></div>
+      <div class="cs-side cs-side-left">
+        <button type="button" class="btn-jade" id="btnSlotCreate">캐릭터 생성</button>
+        <button type="button" class="a-btn" id="btnSlotDelete">캐릭터 삭제</button>
+      </div>
+      <div class="cs-side cs-side-right">
+        <button type="button" class="btn-vermilion" id="btnSlotEnter">입장</button>
+        <button type="button" class="a-btn" id="btnSlotBack">돌아가기</button>
+      </div>
+      <div class="cs-confirm" id="slotConfirm" aria-hidden="true">
+        <div class="lacquer-box cs-confirm-card">
+          <h3 id="slotConfirmTitle">캐릭터 삭제</h3>
+          <p id="slotConfirmBody"></p>
+          <div class="cs-confirm-actions">
+            <button type="button" class="btn-vermilion" id="btnSlotConfirmYes">삭제</button>
+            <button type="button" class="a-btn" id="btnSlotConfirmNo">취소</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. 캐릭터 생성 (4개국 × 남/녀 8인 + 초기 스탯 배분) -->
+  <div class="boot-screen" data-boot="create" id="bootCreate">
+    <div class="cc-bg" aria-hidden="true"></div>
+    <div class="cc-frame">
+      <div class="cs-top">
+        <button type="button" class="a-btn is-small" id="btnCreateBackTop">← 캐릭터 선택</button>
+        <div class="cs-logo">萬商錄 <small>만상록</small></div>
+      </div>
+      <div class="cc-body">
+        <div class="cc-left">
+          <div class="cc-grid" id="createGrid"></div>
+          <div class="cc-pick-info" id="createPickInfo"></div>
+        </div>
+        <div class="cc-panel lacquer-box">
+          <div class="cc-head">
+            <span class="cc-pf"><img id="createPfImg" src="assets/art/portraits/hero_joseon.png" alt=""><i></i></span>
+            <div class="cc-head-text">
+              <strong id="createName">한양 상단주</strong>
+              <span id="createNation">조선 · 남 · 시작 도시 한양</span>
+            </div>
+          </div>
+          <p class="cc-desc" id="createDesc"></p>
+          <div class="cc-traits" id="createTraits"></div>
+          <div class="cc-desc-extra" id="createDescExtra" hidden></div>
+          <label class="cc-label" for="nickInput">상호 / 닉네임 <span>2~8자 · 한글·영문·숫자 · 생성 후 고정</span></label>
+          <input type="text" id="nickInput" class="cc-name-input" maxlength="8" placeholder="예: 한양상단" autocomplete="off" spellcheck="false">
+          <div class="cc-stats" id="statAlloc"></div>
+          <div class="cc-bonus">남은 보너스 <b id="statBonusLeft">0</b> pt</div>
+          <div class="cc-msg" id="createMsg"></div>
+          <div class="cc-actions">
+            <button type="button" class="a-btn" id="btnCreateDesc">캐릭터 설명</button>
+            <button type="button" class="btn-jade" id="btnCreateConfirm">캐릭터 생성</button>
+          </div>
+        </div>
+      </div>
+      <button type="button" class="a-btn cc-back" id="btnCreateBack">돌아가기</button>
+    </div>
+  </div>
+</section>
 
 <!-- ───────────── HUD overlay (DOM) ───────────── -->
 <div id="hud">
@@ -31,6 +143,7 @@
     <div id="topBtns">
       <button id="btnCodex" class="wood-btn small">도감</button>
       <button id="btnSound" class="wood-btn small">소리 끔</button>
+      <button id="btnFullscreen" class="wood-btn small" aria-pressed="false">전체화면</button>
     </div>
   </div>
 
@@ -166,6 +279,7 @@
 <script src="js/codex.js"></script>
 <script src="js/town.js"></script>
 <script src="js/battle.js"></script>
+<script src="js/boot.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

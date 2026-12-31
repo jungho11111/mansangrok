@@ -14,6 +14,18 @@ python3 -m http.server 8080
 - 진짜 **Phaser 3.86.0** — `vendor/phaser.min.js` 로컬 번들(CDN fallback 없음).
 - 네이티브 `<select>` 0개 · 첫 터치 무음(`AudioContext` 는 [소리 켬]을 누를 때만 생성, Phaser 오디오 `noAudio`) · 가로 전용(세로 390×844 → 회전 안내 오버레이).
 
+## 진입 흐름 (타이틀 → 서버 → 3슬롯 → 생성 → 들판)
+
+| 단계 | 화면 (`js/boot.js`, `css/boot.css`, HTML 오버레이) |
+|---|---|
+| 1 | **타이틀 + 서버 선택** — `萬商錄` 로고, `1. 한양(운영중·추천)` / `2. 북경·3. 오사카·4. 고아(준비중)`, **[게임 시작]**(첫 클릭에 `requestFullscreen()` 안전 자동 시도, 실패해도 정상 진입) + **[전체화면]** |
+| 2 | **3슬롯 캐릭터 선택** — 빈 슬롯 클릭 → 캐릭터 생성, 기존 슬롯 선택 → **[입장]**, **[캐릭터 삭제]**(확인 모달), **[돌아가기]** · `localStorage` `ms_v02_<서버>_slot<n>` / `ms_v02_meta` |
+| 3 | **캐릭터 생성** — 4개국(조선·명·일본·인도) × 남/녀 8인 초상화, 상호/닉네임(2~8자 한글·영문·숫자), 힘/민첩/생명/지력 보너스 8pt 배분 → **[캐릭터 생성]** 시 슬롯 저장 후 **바로 들판(TownScene) 진입** |
+
+- **전체화면**: 우상단 HUD(`도감 | 소리 끔 | 전체화면`)와 타이틀 **[전체화면]** 버튼 — `requestFullscreen()`/`exitFullscreen()` 안전 가드, 상태에 따라 `전체화면 ↔ 창 모드`.
+- **PWA**: `manifest.json`(`display: fullscreen`, `orientation: landscape`, 192/512 아이콘) + `viewport-fit=cover`, `100dvh`.
+- 검증: `tools/verify_boot.py` (진입 흐름 27항목 · 전체화면 · 모바일 844×390 · 새로고침 유지/삭제) + `tools/verify.py` (기존 들판·전투 회귀 59항목) + `tools/verify_live.py` (라이브).
+
 ## 조작
 
 | 씬 | 조작 |

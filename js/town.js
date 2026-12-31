@@ -157,6 +157,9 @@
       this._lastT = 0;
       MSR.town = this;
       MSR.app = { scene: 'Town' };
+      // 부트 오버레이(타이틀·슬롯·생성) 중에는 들판을 잠시 멈춰 둔다 — 키보드 캡처가 이름 입력칸의 영문(W/A/S/D/C)을 가로채지 않게.
+      // [게임 시작/입장]으로 들판에 들어오면 MSR.boot.resumeTown()이 깨운다.
+      if (MSR.boot && MSR.boot.state && !MSR.boot.state.entered) MSR.boot.suspendTown(this);
     }
 
     // 구도용 카메라 (성문·시냇물·나무다리·밭고랑을 한 화면에)
