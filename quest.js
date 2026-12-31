@@ -83,7 +83,8 @@
     return `<div class="qt-top"><span class="qt-code">${q.code}</span><span class="qt-kicker">메인 퀘스트</span><span class="qt-go">자동 이동 ▸</span></div>` +
       `<div class="qt-title">${q.title}</div>` +
       `<div class="qt-goal">${q.goal}</div>` +
-      `<div class="qt-foot"><span class="qt-prog">${progress(c)}</span><span class="qt-rew">보상 ${q.rewardShort}</span></div>`;
+      `<div class="qt-foot"><span class="qt-prog">${progress(c)}</span><span class="qt-rew">보상 ${q.rewardShort}</span></div>` +
+      `<button type="button" class="qt-walk" data-quest-walk aria-label="수행원에게 이동 — 목표까지 자동으로 걸어갑니다"><span class="qt-walk-ic" aria-hidden="true">➤</span><span>수행원에게 이동</span></button>`;
   }
 
   function render() {

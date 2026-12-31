@@ -423,7 +423,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 }
 .world-zoom button:hover { border-image: url("assets/ui/button_hover.png") 40 fill / 12px stretch; color: #fbeed2; }
 .world-home {
-  position: absolute; left: 8px; top: 84px; z-index: 6; min-height: 34px; padding: 0 8px; font-size: 12px; font-weight: 700;
+  position: absolute; left: 8px; top: 254px; z-index: 6; min-height: 34px; padding: 0 8px; font-size: 12px; font-weight: 700;
   border: 13px solid transparent; border-image: url("assets/ui/button.png") 40 fill / 13px stretch; color: #2c1a0c;
 }
 .world-home:hover { border-image: url("assets/ui/button_hover.png") 40 fill / 13px stretch; color: #fbeed2; }
@@ -895,6 +895,9 @@ body[data-screen="battle"] .toast { bottom: 214px; }
   .wave-plaque-title { font-size: 11.5px; }
   .wave-count { font-size: 10px; }
   .battle-ctrl-mini .a-btn { min-height: 28px; border-width: 11px; border-image-width: 11px; font-size: 10.5px; }
+  .sq-btn { min-height: 28px; padding: 0 5px 0 4px; font-size: 10.5px; }
+  .sq-btn kbd { min-width: 13px; height: 13px; font-size: 9px; }
+  .squad-quick { gap: 2px; }
   .banner-card { padding: 4px 92px 6px 8px; border-width: 18px; border-image-width: 18px 16px; }
   .banner-seal { width: 52px; height: 48px; right: 6px; top: 6px; }
   body[data-screen="battle"] .toast { bottom: 124px; }
@@ -1017,6 +1020,47 @@ button.mini-frame:active { transform: translateY(1px); }
 .qt-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 3px; font-size: 10.5px; font-weight: 700; }
 .qt-prog { color: #f6e9cd; padding: 1px 8px; background: url("assets/ui/tag_seal_indigo.png") center / 100% 100% no-repeat; white-space: nowrap; }
 .qt-rew { color: #7b3a22; white-space: nowrap; }
+/* v0.7: [수행원에게 이동] 버튼 — 거상식 Q → 수행원에게로 */
+.qt-walk {
+  display: flex; align-items: center; justify-content: center; gap: 5px; width: 100%;
+  margin-top: 5px; padding: 4px 6px; cursor: pointer;
+  font-family: var(--font-display); font-size: 11.5px; font-weight: 700; letter-spacing: 0.01em;
+  color: #fff1d4; text-shadow: 0 1px 1px rgba(0, 0, 0, 0.55);
+  background: linear-gradient(180deg, #9b4a30 0%, #7a3320 55%, #5d2415 100%);
+  border: 1.5px solid #e0b46c; border-radius: 4px;
+  box-shadow: 0 1px 0 rgba(255, 222, 160, 0.35) inset, 0 2px 4px rgba(0, 0, 0, 0.35);
+  transition: filter 0.1s ease, transform 0.06s ease;
+}
+.qt-walk:hover { filter: brightness(1.1); }
+.qt-walk:active { transform: translateY(1px); }
+.qt-walk-ic { font-size: 9.5px; color: #ffd88a; }
+.quest-tracker.in-city .qt-walk { width: auto; margin: 0 0 0 4px; padding: 3px 9px; font-size: 11px; }
+.quest-tracker:not(.is-done) .qt-walk { animation: qtWalkPulse 2.4s ease-in-out infinite; }
+@keyframes qtWalkPulse { 0%, 100% { box-shadow: 0 1px 0 rgba(255, 222, 160, 0.35) inset, 0 2px 4px rgba(0, 0, 0, 0.35); } 50% { box-shadow: 0 1px 0 rgba(255, 222, 160, 0.35) inset, 0 0 8px rgba(246, 200, 110, 0.65); } }
+
+/* v0.7: 거상식 부대 선택 단축 바 (1 본캐 · 2 격수 · 3 지원 · 4 전체) */
+.squad-quick { display: flex; align-items: center; gap: 3px; }
+.sq-btn {
+  display: inline-flex; align-items: center; gap: 3px; min-height: 34px; padding: 0 7px 0 5px;
+  border: 1.5px solid rgba(201, 162, 96, 0.72); border-radius: 5px;
+  background: rgba(26, 18, 12, 0.84); color: #f0dfbc; cursor: pointer;
+  font-family: 'Pretendard', 'Noto Sans KR', sans-serif; font-size: 11.5px; font-weight: 700; line-height: 1;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.7); transition: filter 0.08s ease, transform 0.06s ease;
+  touch-action: manipulation;
+}
+.sq-btn kbd {
+  display: inline-grid; place-items: center; min-width: 15px; height: 15px; padding: 0 2px;
+  font: 800 10px/1 'Pretendard', 'Noto Sans KR', sans-serif; color: #ffd88a;
+  background: rgba(201, 162, 96, 0.22); border: 1px solid rgba(201, 162, 96, 0.62); border-radius: 3px;
+}
+.sq-btn:hover { filter: brightness(1.12); }
+.sq-btn:active { transform: translateY(1px); }
+.sq-btn.is-on {
+  background: linear-gradient(180deg, rgba(150, 66, 42, 0.96), rgba(96, 36, 22, 0.96));
+  border-color: #f0c97a; color: #fff3d6;
+  box-shadow: 0 0 0 1px rgba(240, 201, 122, 0.5), 0 0 10px rgba(240, 170, 80, 0.4);
+}
+.sq-btn.is-on kbd { background: rgba(255, 216, 138, 0.25); color: #fff0c8; }
 
 /* 메인 퀘스트 튜토리얼 말풍선 (dialogue_box) */
 .quest-tutorial {
@@ -1117,7 +1161,7 @@ body.banner-open .toast { bottom: auto; top: calc(46px + var(--safe-t)); }
   .qt-title { font-size: 13.5px; }
   .qt-goal { font-size: 10px; }
   .qt-foot { font-size: 10px; margin-top: 2px; }
-  .world-home { top: 166px; }
+  .world-home { top: 220px; }
   .quest-tutorial { bottom: 100px; width: min(560px, 88vw); }
   .qt-dialogue { padding: 4px 8px; border-width: 11px; border-image-width: 11px 14px; gap: 6px; }
   .qt-pf { flex-basis: 36px; width: 36px; height: 36px; }
@@ -1143,7 +1187,7 @@ body.banner-open .toast { bottom: auto; top: calc(46px + var(--safe-t)); }
   .qt-title { font-size: 12.5px; }
   .qt-goal { font-size: 9.5px; }
   .qt-foot { font-size: 9.5px; margin-top: 1px; }
-  .world-home { top: 150px; }
+  .world-home { top: 220px; }
   .quest-tutorial { bottom: 96px; left: auto; right: 8px; width: min(540px, 66vw); transform: translateY(8px); }
   .quest-tutorial.is-open { transform: translateY(0); }
   body.banner-open .toast { top: calc(44px + var(--safe-t)); }
@@ -1587,7 +1631,7 @@ body[data-screen="town"] .world-hud, body[data-screen="field"] .world-hud { disp
   .world-zoom { bottom: calc(46px + var(--safe-b)); }
   .toast { bottom: calc(48px + var(--safe-b)); }
   .quest-tutorial { bottom: calc(52px + var(--safe-b)); }
-  .unit-card { top: 24px; right: 4px; width: 128px; padding: 2px 4px 2px 2px; gap: 4px; }
+  .unit-card { top: 46px; right: 4px; width: 128px; padding: 2px 4px 2px 2px; gap: 4px; }
   .uc-pf { width: 26px; height: 26px; }
   .uc-stats { font-size: 7.5px; gap: 4px; }
   .uc-top { font-size: 8.5px; }
@@ -1626,3 +1670,7 @@ body[data-screen="town"] .world-hud, body[data-screen="field"] .world-hud { disp
 
 /* 토스트는 하단 HUD 위로 살짝 띄워 반투명 HUD 뒤로 비치지 않게 */
 .toast { bottom: calc(clamp(52px, 12.4vh, 66px) + 6px + var(--safe-b)); }
+
+@media (max-height: 340px) {
+  .world-home { top: 112px; left: 192px; }
+}

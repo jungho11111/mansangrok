@@ -1986,6 +1986,15 @@
     speedBtn.textContent = `${snap.speed}×`;
     speedBtn.classList.toggle('is-on', snap.speed === 2);
     $('btnAuto').classList.toggle('is-on', snap.auto);
+    // v0.7: 부대 선택 단축(1 본캐·2 격수·3 지원·4 전체) + 예약 연사 토글 상태
+    document.querySelectorAll('#squadQuick .sq-btn').forEach(b => {
+      b.classList.toggle('is-on', b.dataset.squad === snap.squadGroup);
+    });
+    const rb = $('btnReserve');
+    if (rb) {
+      rb.classList.toggle('is-on', !!snap.reserve);
+      rb.setAttribute('aria-pressed', snap.reserve ? 'true' : 'false');
+    }
     const aimHint = $('skillAimHint');
     if (snap.aimSkill) {
       aimHint.textContent = snap.aimSkill === 'barrage' ? '포격을 떨어뜨릴 전장 위치를 탭하세요'
@@ -2392,7 +2401,25 @@
     });
     $('btnSpeed').addEventListener('click', () => { engine.speed = engine.speed === 1 ? 2 : 1; playSfx('click'); engine.emitState(); });
     $('btnAuto').addEventListener('click', () => { engine.auto = !engine.auto; playSfx('click'); toast(engine.auto ? '자동 교전을 켰어요.' : '수동 지휘 모드예요.'); engine.emitState(); });
-    $('btnSelectAll').addEventListener('click', () => engine.selectUnit('all'));
+    // v0.7: 부대 선택 단축 바 + 예약 연사 + 키보드 1~4
+    const squadQuick = $('squadQuick');
+    if (squadQuick) squadQuick.addEventListener('click', (e) => {
+      const b = e.target.closest('.sq-btn'); if (!b) return;
+      engine.selectGroup(b.dataset.squad);
+    });
+    const btnReserve = $('btnReserve');
+    if (btnReserve) btnReserve.addEventListener('click', () => {
+      engine.setReserve(!engine.reserve);
+      toast(engine.reserve ? '예약 연사 켜짐 — 쿨이 돌 때마다 스킬을 이어서 쏩니다.' : '예약 연사 꺼짐.');
+    });
+    window.addEventListener('keydown', (e) => {
+      if (App.screen !== 'battle' || !engine.active) return;
+      const tag = (e.target && e.target.tagName) || '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || e.ctrlKey || e.metaKey || e.altKey) return;
+      const map = { '1': 'hero', '2': 'dps', '3': 'support', '4': 'all' };
+      const g = map[e.key];
+      if (g) { e.preventDefault(); engine.selectGroup(g); }
+    });
     document.querySelectorAll('.cmd-btn').forEach(b => b.addEventListener('click', () => engine.setOrder(b.dataset.cmd)));
     document.querySelectorAll('.skill-btn').forEach(b => b.addEventListener('click', () => engine.triggerSkill(b.dataset.skill)));
 

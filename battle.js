@@ -38,6 +38,10 @@
       this.speed = 1;
       this.auto = true;
       this.orderMode = 'attack';
+      this.reserve = false;      // v0.7: 예약 연사 (쿨이 돌 때마다 스킬을 자동으로 연사)
+      this.reserveCd = 0;
+      this.squadGroup = 'hero';  // v0.7: 1 본캐 / 2 격수 / 3 지원 / 4 전체
+      this.hitStacks = {};       // v0.7: 연속 타격 숫자 세로 적층
       this.selectedIds = new Set(['hero']);
       this.aimSkill = null;
       this.pointerWorld = { x: WORLD_W * 0.65, y: WORLD_H * 0.42 };
@@ -100,6 +104,9 @@
       this.aimSkill = null;
       this.buffAtkTimer = 0;
       this.skillCd = { barrage: 0, rally: 0, heal: 0, mpheal: 0 };
+      this.hitStacks = {};
+      this.reserveCd = 0.3;
+      this.squadGroup = 'hero';
       this.time = 0;
 
       // 아군 12기 (주인공 1 + 용병 11)
@@ -166,6 +173,7 @@
         animPhase: idx * 0.7,
         attackAnim: 0,
         hitFlash: 0,
+        debuffT: 0,      // v0.7: 주박청음(저항 감소) 남은 시간
         dieFade: 1,
         targetId: null,
         moveDest: null,
@@ -354,11 +362,89 @@
       if (id === 'all') {
         const allIds = this.units.filter(u => u.team === 'ally' && u.hp > 0).map(u => u.id);
         this.selectedIds = new Set(allIds);
+        this.squadGroup = 'all';
       } else {
         this.selectedIds = new Set([id]);
+        this.squadGroup = (id === 'hero') ? 'hero' : null;
       }
       this.cb.sfx && this.cb.sfx('click');
       this.emitState();
+    }
+
+    // v0.7: 부대 선택 단축 (1 본캐 / 2 격수 / 3 지원 / 4 전체)
+    selectGroup(group) {
+      const alive = this.units.filter(u => u.team === 'ally' && u.hp > 0);
+      if (!alive.length) return;
+      const DPS = ['spear', 'shield', 'archer', 'gunner', 'cannon', 'cavalry'];
+      const SUP = ['monk', 'mpmonk', 'cart'];
+      let ids;
+      if (group === 'all') ids = alive.map(u => u.id);
+      else if (group === 'hero') ids = alive.filter(u => u.id === 'hero' || u.role === 'hero').map(u => u.id);
+      else if (group === 'dps') ids = alive.filter(u => DPS.includes(u.role)).map(u => u.id);
+      else ids = alive.filter(u => SUP.includes(u.role)).map(u => u.id);
+      if (!ids.length) ids = alive.map(u => u.id);
+      this.squadGroup = ids.length && group !== 'all' && ids.length === alive.length ? 'all' : group;
+      this.selectedIds = new Set(ids);
+      this.cb.sfx && this.cb.sfx('click');
+      this.emitState();
+    }
+
+    // v0.7: 예약 연사 토글
+    setReserve(on) {
+      this.reserve = !!on;
+      this.reserveCd = 0.22;
+      this.cb.sfx && this.cb.sfx('click');
+      this.emitState();
+    }
+
+    // 쿨이 돌아온 스킬을 우선순위대로 자동 시전 (거상식 연사)
+    updateReserve(dt) {
+      this.reserveCd -= dt;
+      if (this.reserveCd > 0 || this.outcome || !this.reserve) return;
+      if (this.aimSkill) this.aimSkill = null;
+      const foes = this.units.filter(u => u.team === 'enemy' && u.hp > 0);
+      const allies = this.units.filter(u => u.team === 'ally' && u.hp > 0);
+      if (!foes.length || !allies.length) return;
+      // 1) 화살비(일제) — 쿨이 돌면 바로
+      if (this.skillCd.rally <= 0) {
+        this._autoCast = true;
+        this.triggerSkill('rally');
+        this._autoCast = false;
+        this.reserveCd = 0.24;
+        return;
+      }
+      // 2) 치유 — 체력 78% 미만 아군이 있을 때
+      const hurt = allies.filter(u => u.role !== 'cart' && u.hp < u.maxHp * 0.78).sort((a, b) => (a.hp / a.maxHp) - (b.hp / b.maxHp))[0];
+      if (hurt && this.skillCd.heal <= 0) {
+        this._autoCast = true;
+        this.castSkillAt('heal', hurt.x, hurt.y);
+        this._autoCast = false;
+        this.reserveCd = 0.24;
+        return;
+      }
+      // 3) 기력 파동 — 기력이 60% 미만인 아군이 있을 때
+      const lowMp = allies.filter(u => u.maxMp > 0 && u.mp < u.maxMp * 0.6).sort((a, b) => (a.mp / a.maxMp) - (b.mp / b.maxMp))[0];
+      if (lowMp && this.skillCd.mpheal <= 0) {
+        this._autoCast = true;
+        this.castSkillAt('mpheal', lowMp.x, lowMp.y);
+        this._autoCast = false;
+        this.reserveCd = 0.24;
+        return;
+      }
+      // 4) 포격 — 적이 가장 몰린 자리
+      if (this.skillCd.barrage <= 0) {
+        let best = foes[0], bs = -1;
+        for (const f of foes) {
+          let s = 0;
+          for (const o of foes) if (Math.hypot(o.x - f.x, o.y - f.y) < 95) s++;
+          if (s > bs) { bs = s; best = f; }
+        }
+        this._autoCast = true;
+        this.castSkillAt('barrage', best.x + (Math.random() - 0.5) * 14, best.y + (Math.random() - 0.5) * 8);
+        this._autoCast = false;
+        this.reserveCd = 0.24;
+        return;
+      }
     }
 
     setOrder(mode) {
@@ -408,7 +494,7 @@
         const hero = this.units.find(u => u.id === 'hero') || this.units[0];
         this.floats.push({ x: hero.x, y: hero.y - 46, text: '일제 사격! 공격 속도 ↑', color: '#f8d888', life: 1.3, maxLife: 1.3 });
         this.cb.sfx && this.cb.sfx('horn');
-        this.cb.onCutin && this.cb.onCutin('rally');
+        if (!this._autoCast) this.cb.onCutin && this.cb.onCutin('rally');
         // v0.6: 장수 화살비 — 3파도 다단히트 화살 폭우 + 미세 화면 흔들림 + 연속 붓 데미지
         const mult = this.getUpgradeMultipliers();
         for (let w = 0; w < 3; w++) {
@@ -443,6 +529,7 @@
     castSkillAt(skillId, x, y) {
       this.aimSkill = null;
       this.skillCd[skillId] = this.skillMaxCd[skillId];
+      const autoCast = !!this._autoCast; // 예약 연사가 부른 시전이면 컷인 배너를 띄우지 않는다
       const mult = this.getUpgradeMultipliers();
 
       if (skillId === 'barrage') {
@@ -469,7 +556,7 @@
                   dmg: Math.round((w === 2 ? 66 : 40) * mult.cannon), splash: w === 2 ? 78 : 58, element: w === 1 ? 'ice' : 'fire'
                 });
               }
-              if (w === 0) { this.cb.sfx && this.cb.sfx('cannon'); this.cb.onCutin && this.cb.onCutin('barrage'); }
+              if (w === 0) { this.cb.sfx && this.cb.sfx('cannon'); if (!autoCast) this.cb.onCutin && this.cb.onCutin('barrage'); }
             }
           });
         }
@@ -492,19 +579,20 @@
         });
         this.shake = Math.min(6, this.shake + 1.4);
         this.cb.sfx && this.cb.sfx('heal');
-        this.cb.onCutin && this.cb.onCutin('heal');
+        if (!autoCast) this.cb.onCutin && this.cb.onCutin('heal');
       }
 
       if (skillId === 'mpheal') {
         // v0.6: 기력 파동 — 3중 확산 파도 링 + 상승하는 수기 파티클 + 연쇄 기력 회복
-        this.zones.push({ x, y, r: 110, color: 'rgba(90,190,255,0.25)', stroke: '#6fd0ff', life: 1.5, maxLife: 1.5 });
+        this.zones.push({ x, y, r: 112, color: 'rgba(96,200,255,0.34)', stroke: '#9be2ff', life: 1.5, maxLife: 1.5 });
         for (let w = 0; w < 3; w++) {
           this.strikes.push({
             t: 0.03 + w * 0.22,
             fn: () => {
               this.shake = Math.min(8, this.shake + 1.8);
-              this.rings.push({ x, y, r: 18, maxR: 120 + w * 12, color: 'rgba(111,208,255,0.85)', life: 0.75, maxLife: 0.75, aura: true });
-              this.rings.push({ x, y, r: 8, maxR: 78, color: 'rgba(180,236,255,0.8)', life: 0.55, maxLife: 0.55 });
+              this.rings.push({ x, y, r: 18, maxR: 124 + w * 14, color: 'rgba(120,216,255,0.95)', life: 0.78, maxLife: 0.78, aura: true });
+              this.rings.push({ x, y, r: 8, maxR: 80, color: 'rgba(205,242,255,0.92)', life: 0.58, maxLife: 0.58 });
+              this.rings.push({ x, y, r: 4, maxR: 56, color: 'rgba(255,255,255,0.85)', life: 0.42, maxLife: 0.42 });
               this.units.filter(u => u.team === 'ally' && u.hp > 0).forEach((u, i) => {
                 if (Math.hypot(u.x - x, u.y - y) > 120) return;
                 const add = Math.round(18 * mult.mp);
@@ -512,18 +600,22 @@
                 u.mp = Math.min(u.maxMp, u.mp + add);
                 const got = Math.round(u.mp - before);
                 if (u.maxMp > 0 && got > 0) {
-                  this.floats.push({ x: u.x + (Math.random() - 0.5) * 8, y: u.y - 42, text: `기력 +${got}`, color: '#8ee0ff', life: 0.95, maxLife: 0.95, small: true, delay: i * 0.04 });
-                  for (let k = 0; k < 4; k++) {
-                    this.particles.push({ x: u.x + (Math.random() - 0.5) * 16, y: u.y - 8 - Math.random() * 18, vx: (Math.random() - 0.5) * 22, vy: -34 - Math.random() * 22, r: 1.4 + Math.random() * 1.4, color: k % 2 ? 'rgba(150,225,255,0.9)' : 'rgba(214,244,255,0.85)', life: 0.55, maxLife: 0.55 });
+                  this.floats.push({ x: u.x + (Math.random() - 0.5) * 8, y: u.y - 42, text: `기력 +${got}`, color: '#a6e8ff', life: 0.95, maxLife: 0.95, small: true, delay: i * 0.04 });
+                  for (let k = 0; k < 7; k++) {
+                    this.particles.push({ x: u.x + (Math.random() - 0.5) * 18, y: u.y - 6 - Math.random() * 20, vx: (Math.random() - 0.5) * 24, vy: -36 - Math.random() * 26, r: 1.6 + Math.random() * 1.5, color: k % 2 ? 'rgba(140,222,255,0.95)' : 'rgba(226,248,255,0.9)', life: 0.6, maxLife: 0.6 });
                   }
                 }
                 this.rings.push({ x: u.x, y: u.y, r: 5, maxR: 26, color: '#6fd0ff', life: 0.5, maxLife: 0.5 });
+              });
+              // v0.7: 기력 파동에 휩쓸린 적은 주박청음(저항 감소)에 걸린다
+              this.units.forEach(e => {
+                if (e.team === 'enemy' && e.hp > 0 && Math.hypot(e.x - x, e.y - y) <= 130) this.applyDebuff(e, 6);
               });
               if (w === 0) this.cb.sfx && this.cb.sfx('focus');
             }
           });
         }
-        this.cb.onCutin && this.cb.onCutin('mpheal');
+        if (!autoCast) this.cb.onCutin && this.cb.onCutin('mpheal');
       }
       this.emitState();
     }
@@ -551,6 +643,9 @@
         if (this.skillCd[k] > 0) this.skillCd[k] = Math.max(0, this.skillCd[k] - dt);
       });
 
+      // v0.7: 예약 연사 — 쿨이 돌아온 스킬을 자동으로 이어서 시전
+      if (this.reserve && !this.outcome) this.updateReserve(dt);
+
       // v0.6: 예약된 다단히트 타격
       for (let i = this.strikes.length - 1; i >= 0; i--) {
         const s = this.strikes[i];
@@ -577,6 +672,7 @@
         }
 
         u.animPhase += dt * (u.state === 'move' ? 9.5 : 2.6);
+        if (u.debuffT > 0) u.debuffT = Math.max(0, u.debuffT - dt);
         u.hitFlash = Math.max(0, u.hitFlash - dt * 4.5);
         u.attackAnim = Math.max(0, u.attackAnim - dt * 3.8);
         u.lungeX *= Math.pow(0.04, dt);
@@ -653,6 +749,10 @@
             const add = Math.round(14 * mult.mp);
             this.rings.push({ x: u.x, y: u.y, r: 14, maxR: radius, color: 'rgba(111,208,255,0.75)', life: 0.75, maxLife: 0.75, aura: true });
             this.floats.push({ x: u.x, y: u.y - 56, text: '기력 회복', color: '#9fe6ff', life: 1.0, maxLife: 1.0, small: true });
+            // 산수술사 도술: 오라 반경의 적에게 주박청음
+            this.units.forEach(e => {
+              if (e.team === 'enemy' && e.hp > 0 && Math.hypot(e.x - u.x, e.y - u.y) <= radius) this.applyDebuff(e, 4.5);
+            });
             this.units.forEach(a => {
               if (a.team !== 'ally' || a.hp <= 0 || a.id === u.id || a.maxMp <= 0) return;
               if (Math.hypot(a.x - u.x, a.y - u.y) > radius) return;
@@ -876,6 +976,7 @@
         this.units.forEach(u => {
           if (u.hp > 0 && u.team === foeTeam && Math.hypot(u.x - p.tx, u.y - p.ty) <= (p.splash || 50)) {
             this.applyDamage(u, p.dmg, p.team, hitIdx * 0.035);
+            if (foeTeam === 'enemy') this.applyDebuff(u, 6);
             hitIdx++;
           }
         });
@@ -892,20 +993,55 @@
       }
     }
 
+    // v0.7: 주박청음 — 음양술 저주. 적 저항(방어)을 깎아 받는 피해 +22%, 6초 지속
+    applyDebuff(u, dur) {
+      if (!u || u.team !== 'enemy' || u.hp <= 0) return;
+      const fresh = u.debuffT <= 0;
+      u.debuffT = Math.max(u.debuffT, dur || 6);
+      if (fresh) {
+        // 같은 순간 여러 적이 걸려도 글자는 한 번만 띄운다(겹침 방지)
+        if (this.time - (this._lastDebuffTxt || -99) > 0.5) {
+          this._lastDebuffTxt = this.time;
+          this.floats.push({ x: u.x, y: u.y - 58, text: '주박청음', color: '#d9a6ff', purple: true, life: 1.1, maxLife: 1.1, small: true, delay: 0.05 });
+        }
+        this.rings.push({ x: u.x, y: u.y, r: 6, maxR: 36, color: '#b47cff', life: 0.55, maxLife: 0.55 });
+      }
+    }
+
     applyDamage(target, rawDmg, attackerTeam, delay) {
-      const dmg = Math.max(4, Math.round((rawDmg - target.def * 0.45) * (0.9 + Math.random() * 0.2)));
+      // v0.7: 주박청음(저항 감소) 중인 적은 피해 +22%
+      const shred = target.debuffT > 0 ? 1.22 : 1;
+      const dmg = Math.max(4, Math.round((rawDmg * shred - target.def * 0.45) * (0.9 + Math.random() * 0.2)));
       target.hp = Math.max(0, target.hp - dmg);
       target.hitFlash = 1;
       target.lungeX += (attackerTeam === 'ally' ? 5 : -5);
       const isCrit = dmg >= rawDmg * 1.04;
-      this.floats.push({
-        x: target.x + (Math.random() - 0.5) * 16,
-        y: target.y - 34 - (delay || 0) * 30,
-        text: isCrit ? `${dmg}!` : `${dmg}`,
-        num: dmg, style: isCrit ? 2 : 0, crit: isCrit,
-        color: target.team === 'enemy' ? (isCrit ? '#ffd978' : '#fff1d2') : '#ff9482',
-        life: 0.78, maxLife: 0.78, big: isCrit, delay: delay || 0
-      });
+      const d0 = delay || 0;
+      if (target.team === 'enemy') {
+        // v0.7: 거상식 세로 적층 노란 피해 숫자 — 연속 타격일수록 위로 쌓인다 (1353 / 1354 / 1354…)
+        const st = this.hitStacks[target.id] || (this.hitStacks[target.id] = { n: 0, last: -99 });
+        st.n = (this.time - st.last < 1.3) ? Math.min(st.n + 1, 9) : 0;
+        st.last = this.time;
+        const col = Math.floor(st.n / 5), row = st.n % 5; // 5개씩 세로로 쌓고 다음 열로
+        this.floats.push({
+          x: target.x + (col ? (col % 2 ? 24 : -24) : (row % 2 ? 3 : -3)) + (Math.random() - 0.5) * 3,
+          y: target.y - 30 - row * 21 - d0 * 24,
+          text: isCrit ? `${dmg}!` : `${dmg}`,
+          num: dmg, yellow: true, crit: isCrit, big: isCrit || row >= 2,
+          color: isCrit ? '#ffef6b' : '#ffe14a',
+          life: 0.95, maxLife: 0.95, delay: d0
+        });
+        if (row >= 1) this.shake = Math.min(9, this.shake + 1.0); // 다단히트 미세 화면 흔들림
+      } else {
+        this.floats.push({
+          x: target.x + (Math.random() - 0.5) * 16,
+          y: target.y - 34 - d0 * 30,
+          text: isCrit ? `${dmg}!` : `${dmg}`,
+          num: dmg, style: isCrit ? 2 : 0, crit: isCrit,
+          color: '#ff9482',
+          life: 0.78, maxLife: 0.78, big: isCrit, delay: d0
+        });
+      }
       if (target.hp <= 0) {
         const wasEnemy = target.team === 'enemy';
         for (let k = 0; k < 5; k++) {
@@ -1088,7 +1224,7 @@
         const a = Math.max(0, Math.min(1, f.life / f.maxLife * 1.4));
         ctx.save();
         ctx.globalAlpha = a;
-        if (f.num != null && ART) {
+        if (f.num != null && ART && !f.yellow) {
           const str = (f.plus ? '+' : '') + String(f.num);
           const H = f.crit ? 46 : (f.small ? 20 : 27);
           const style = f.style || 0;
@@ -1115,13 +1251,17 @@
             dx += it.w * pop + 1.2;
           }
         } else {
-          const size = f.exp ? 15 : (f.small ? 10.5 : (f.big ? 16 : 13));
-          ctx.font = `${f.exp ? 900 : 700} ${size}px ${FONT}`;
+          const size = f.exp ? 15 : (f.yellow ? (f.big ? 23 : 19) : (f.small ? 10.5 : (f.big ? 16 : 13)));
+          const pop = f.yellow ? 1 + Math.max(0, (f.life / f.maxLife) - 0.78) * 1.6 : 1;
+          ctx.font = `${(f.exp || f.yellow) ? 900 : 700} ${size * pop}px ${FONT}`;
           ctx.textAlign = 'center';
-          ctx.lineWidth = f.small ? 2.6 : 3.6;
-          ctx.strokeStyle = f.exp ? 'rgba(34,16,56,0.92)' : 'rgba(20,14,9,0.9)';
+          ctx.lineWidth = f.yellow ? 4.4 : (f.small ? 2.6 : 3.6);
+          ctx.strokeStyle = f.exp ? 'rgba(34,16,56,0.92)' : (f.yellow ? 'rgba(22,14,6,0.95)' : 'rgba(20,14,9,0.9)');
+          ctx.lineJoin = 'round';
           ctx.strokeText(f.text, f.x, f.y);
           if (f.exp) { ctx.shadowColor = 'rgba(190,128,255,0.9)'; ctx.shadowBlur = 8; }
+          if (f.purple) { ctx.shadowColor = 'rgba(170,110,255,0.95)'; ctx.shadowBlur = 7; }
+          if (f.yellow) { ctx.shadowColor = 'rgba(255,170,40,0.45)'; ctx.shadowBlur = 6; }
           ctx.fillStyle = f.color;
           ctx.fillText(f.text, f.x, f.y);
           ctx.shadowBlur = 0;
@@ -1142,6 +1282,32 @@
 
       ctx.save();
       ctx.translate(u.x + u.lungeX, u.y + u.lungeY);
+
+      // v0.7: 주박청음(저항 감소) — 발밑 보라 원진 + 회전 부적 표식
+      if (u.hp > 0 && u.team === 'enemy' && u.debuffT > 0) {
+        const rr = big ? 27 : 21;
+        const pulse = 0.72 + 0.28 * Math.sin(this.time * 5 + u.animPhase);
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, 0.6 + u.debuffT * 0.1) * pulse;
+        ctx.strokeStyle = '#b47cff';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.ellipse(0, 1.4, rr, rr * 0.5, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = 'rgba(150,90,235,0.16)';
+        ctx.beginPath(); ctx.ellipse(0, 1.4, rr, rr * 0.5, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(205,160,255,0.9)';
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([5, 4]); ctx.lineDashOffset = this.time * 26;
+        ctx.beginPath(); ctx.ellipse(0, 1.4, rr + 5, rr * 0.5 + 2.8, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#e0bcff';
+        for (let i = 0; i < 4; i++) {
+          const a = this.time * 1.5 + i * Math.PI / 2;
+          const px = Math.cos(a) * (rr + 5), py = 1.4 + Math.sin(a) * (rr * 0.5 + 2.8);
+          ctx.beginPath(); ctx.moveTo(px, py - 4.6); ctx.lineTo(px + 3.4, py); ctx.lineTo(px, py + 4.6); ctx.lineTo(px - 3.4, py); ctx.closePath(); ctx.fill();
+        }
+        ctx.restore();
+      }
+
       if (u.hp <= 0) {
         ctx.globalAlpha = Math.max(0, u.dieFade);
         ctx.translate(0, (1 - u.dieFade) * 4);
@@ -1288,6 +1454,8 @@
         enemyTotal: stage.enemies.length,
         speed: this.speed,
         auto: this.auto,
+        reserve: this.reserve,
+        squadGroup: this.squadGroup,
         orderMode: this.orderMode,
         aimSkill: this.aimSkill,
         selectedIds: Array.from(this.selectedIds),

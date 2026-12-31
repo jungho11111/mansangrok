@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-  <title>만상록 (萬商錄) · v0.6</title>
+  <title>만상록 (萬商錄) · v0.7</title>
   <meta name="theme-color" content="#1e1610">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -36,7 +36,7 @@
             <span class="ts-logo-seal">萬商</span>
             <div class="ts-logo-text">
               <h1 class="ts-logo-hanja">萬商錄</h1>
-              <div class="ts-logo-sub"><span class="ts-logo-kr">만상록</span><span class="ts-ver">v0.6</span></div>
+              <div class="ts-logo-sub"><span class="ts-logo-kr">만상록</span><span class="ts-ver">v0.7</span></div>
             </div>
           </div>
           <div class="ts-servers lacquer-box" id="serverList" role="listbox" aria-label="서버 목록"></div>
@@ -217,8 +217,15 @@
               <span class="wave-count" id="waveCount">적 0/0 · 아군 12/12</span>
             </div>
             <div class="battle-ctrl-mini">
-              <button type="button" class="a-btn is-small" id="btnSelectAll">전체</button>
+              <!-- v0.7 거상식 부대 선택 단축: 1 본캐 · 2 격수 · 3 지원 · 4 전체 (키보드 1~4) -->
+              <div class="squad-quick" id="squadQuick" role="group" aria-label="부대 선택 단축 (키보드 1~4)">
+                <button type="button" class="sq-btn is-on" data-squad="hero" aria-label="1 본캐 선택"><kbd>1</kbd><span>본캐</span></button>
+                <button type="button" class="sq-btn" data-squad="dps" aria-label="2 격수 선택"><kbd>2</kbd><span>격수</span></button>
+                <button type="button" class="sq-btn" data-squad="support" aria-label="3 지원 선택"><kbd>3</kbd><span>지원</span></button>
+                <button type="button" class="sq-btn" data-squad="all" aria-label="4 전체 선택"><kbd>4</kbd><span>전체</span></button>
+              </div>
               <button type="button" class="a-btn is-small is-on" id="btnAuto">AUTO</button>
+              <button type="button" class="a-btn is-small" id="btnReserve" aria-pressed="false" title="쿨이 돌 때마다 스킬을 자동으로 연사합니다">예약 연사</button>
               <button type="button" class="a-btn is-small" id="btnSpeed">1×</button>
             </div>
           </div>
