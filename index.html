@@ -1,520 +1,171 @@
-<!doctype html>
-<html lang="ko" data-wide>
+<!DOCTYPE html>
+<html lang="ko">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-  <title>만상록 (萬商錄) · v0.7</title>
-  <meta name="theme-color" content="#1e1610">
-  <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="만상록">
-  <meta name="description" content="만상록 (萬商錄) — 조선·명·일본·인도 거상 오픈월드">
-  <link rel="manifest" href="manifest.json">
-  <link rel="icon" type="image/png" href="assets/ui/favicon.png">
-  <link rel="apple-touch-icon" href="assets/ui/icon-192.png">
-  <link rel="stylesheet" href="style.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>만상록 萬商錄 — 한양 들판</title>
+<link rel="stylesheet" href="css/game.css">
 </head>
 <body>
-<div class="app-root">
+<div id="game"></div>
 
-  <!-- ══════════════════════════════════════════════════════════
-       BOOT FLOW v0.6: 타이틀+서버 선택 통합 → 3슬롯 캐릭터 선택 → 수묵화 캐릭터 생성
-       (원작 요소 복제 0 · 구도·한지 톤·정보 밀도만 참고한 『만상록』 오리지널 아트)
-       ══════════════════════════════════════════════════════════ -->
-  <section class="boot-layer" id="bootLayer" aria-label="만상록 입장">
+<!-- ───────────── HUD overlay (DOM) ───────────── -->
+<div id="hud">
 
-    <!-- 1. 타이틀 + 서버 선택 통합 -->
-    <div class="boot-screen is-active" data-boot="title" id="bootTitle">
-      <div class="ts-split">
-        <div class="ts-left" aria-hidden="true">
-          <img class="ts-art" src="assets/art/title_group.jpg" alt="">
-          <div class="ts-left-shade"></div>
-        </div>
-        <div class="ts-right">
-          <div class="ts-logo">
-            <span class="ts-logo-seal">萬商</span>
-            <div class="ts-logo-text">
-              <h1 class="ts-logo-hanja">萬商錄</h1>
-              <div class="ts-logo-sub"><span class="ts-logo-kr">만상록</span><span class="ts-ver">v0.7</span></div>
-            </div>
-          </div>
-          <div class="ts-servers lacquer-box" id="serverList" role="listbox" aria-label="서버 목록"></div>
-          <div class="ts-actions">
-            <button type="button" class="btn-jade a-btn is-primary" id="btnConnect">접속</button>
-            <button type="button" class="a-btn" id="btnTitleFs">전체화면</button>
-          </div>
-        </div>
-      </div>
-      <div class="ts-foot">© 만상록 · 조선·명·일본·인도 거상 오픈월드</div>
+  <!-- 상단 좌측: 퀘스트 추적 -->
+  <div id="questPanel" class="wood-panel">
+    <div class="q-head"><span id="qId" class="q-chip">Q1</span><span id="qTitle">초보자 군영으로</span></div>
+    <div id="qDesc" class="q-desc">성문 앞 길에서 서쪽 군영의 수행원을 찾아가시오.</div>
+    <div class="q-row">
+      <span id="qProg" class="q-prog">0 / 1</span>
+      <span id="qReward" class="q-reward">보상: 은화 100냥</span>
     </div>
-
-    <!-- 2. 3슬롯 캐릭터 선택 -->
-    <div class="boot-screen" data-boot="chars" id="bootChars">
-      <div class="cs-bg" aria-hidden="true"></div>
-      <div class="cs-frame">
-        <div class="cs-top">
-          <div class="cs-top-left">
-            <span class="cs-srv" id="charsServerName">한양 서버</span>
-            <span class="cs-count" id="charsCount">캐릭터 0 / 3</span>
-          </div>
-          <div class="cs-logo">萬商錄 <small>만상록</small></div>
-        </div>
-        <div class="cs-slots" id="slotGrid"></div>
-        <div class="cs-account"><span class="cs-account-k">전장 금액</span><span class="cs-account-v" id="slotTotalGold">0냥</span></div>
-        <div class="cs-side cs-side-left">
-          <button type="button" class="btn-jade" id="btnSlotCreate">캐릭터 생성</button>
-          <button type="button" class="a-btn" id="btnSlotDelete">캐릭터 삭제</button>
-        </div>
-        <div class="cs-side cs-side-right">
-          <button type="button" class="btn-vermilion" id="btnSlotEnter">입장</button>
-          <button type="button" class="a-btn" id="btnSlotBack">돌아가기</button>
-        </div>
-        <div class="cs-confirm" id="slotConfirm" aria-hidden="true">
-          <div class="lacquer-box cs-confirm-card">
-            <h3 id="slotConfirmTitle">캐릭터 삭제</h3>
-            <p id="slotConfirmBody"></p>
-            <div class="cs-confirm-actions">
-              <button type="button" class="btn-vermilion" id="btnSlotConfirmYes">삭제</button>
-              <button type="button" class="a-btn" id="btnSlotConfirmNo">취소</button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- 3. 수묵화 캐릭터 생성 (4개국 × 남/녀 8인 + 초기 스탯 배분) -->
-    <div class="boot-screen" data-boot="create" id="bootCreate">
-      <div class="cc-bg" aria-hidden="true"></div>
-      <div class="cc-frame">
-        <div class="cs-top">
-          <button type="button" class="a-btn is-small" id="btnCreateBackTop">← 캐릭터 선택</button>
-          <div class="cs-logo">萬商錄 <small>만상록</small></div>
-        </div>
-        <div class="cc-body">
-          <div class="cc-left">
-            <div class="cc-grid" id="createGrid"></div>
-            <div class="cc-pick-info" id="createPickInfo"></div>
-          </div>
-          <div class="cc-panel lacquer-box">
-            <div class="cc-head">
-              <span class="cc-pf"><img id="createPfImg" src="assets/art/portraits/hero_joseon.png" alt=""><i></i></span>
-              <div class="cc-head-text">
-                <strong id="createName">한양 상단주</strong>
-                <span id="createNation">조선 · 남 · 시작 도시 한양</span>
-              </div>
-            </div>
-            <p class="cc-desc" id="createDesc"></p>
-            <div class="cc-traits" id="createTraits"></div>
-            <div class="cc-desc-extra" id="createDescExtra" hidden></div>
-            <label class="cc-label" for="nickInput">이름 <span>2~8자 · 한글·영문·숫자 · 생성 후 고정</span></label>
-            <input type="text" id="nickInput" class="cc-name-input" maxlength="10" placeholder="예: 한양상단" autocomplete="off" spellcheck="false">
-            <div class="cc-stats" id="statAlloc"></div>
-            <div class="cc-bonus">남은 보너스 <b id="statBonusLeft">8</b> pt</div>
-            <div class="cc-msg" id="createMsg"></div>
-            <div class="cc-actions">
-              <button type="button" class="a-btn" id="btnCreateDesc">캐릭터 설명</button>
-              <button type="button" class="btn-jade" id="btnCreateConfirm">캐릭터 생성</button>
-            </div>
-          </div>
-        </div>
-        <button type="button" class="a-btn cc-back" id="btnCreateBack">돌아가기</button>
-      </div>
-    </div>
-  </section>
-
-  <!-- ══════════════════════════════════════════════════════════
-       GAME SHELL
-       ══════════════════════════════════════════════════════════ -->
-  <div class="app-shell" id="appShell" hidden>
-    <header class="topbar">
-      <div class="brand-group">
-        <div class="seal-emblem" aria-hidden="true"><img src="assets/ui/seal.png" alt=""><span>萬商</span></div>
-        <div class="brand-text">
-          <span class="brand-title">만상록</span>
-          <span class="brand-sub" id="hudCredit">상단 · Lv.1</span>
-        </div>
-      </div>
-      <div class="hud-center-plate" id="hudCenterTitle">한양 · 장시 거리</div>
-      <div class="hud-stats">
-        <div class="stat-pill" aria-label="보유 냥">
-          <img class="coin-ic" src="assets/ui/coin.png" alt="">
-          <span id="hudGold">0냥</span>
-        </div>
-        <button type="button" class="icon-btn a-btn is-small is-active" id="btnMute" aria-label="효과음 토글">소리</button>
-        <button type="button" class="icon-btn a-btn is-small" id="btnFullscreen" aria-label="전체화면 토글" aria-pressed="false">전체화면</button>
-        <button type="button" class="icon-btn a-btn is-small" id="btnMenu" aria-label="메뉴">메뉴</button>
-      </div>
-    </header>
-
-    <main class="screens">
-
-      <!-- 1. 한양 마을 (걷는 마을 허브) -->
-      <section class="screen is-active" data-screen="town" aria-label="한양 마을">
-        <div class="world-stage" id="townStage">
-          <canvas id="townCanvas"></canvas>
-          <div class="joystick" id="townJoystick" aria-label="이동 조이스틱">
-            <span class="joy-base" aria-hidden="true"></span>
-            <span class="joy-knob" aria-hidden="true"><img src="assets/ui/wait_seal_normal.png" alt=""><i></i></span>
-          </div>
-          <div class="world-top-left">
-            <div class="place-plaque"><span class="place-dot"></span><span id="townPlaceName">한양 · 장시 거리</span></div>
-            <div class="place-hint">땅을 탭해 걸어가고, 건물·명패를 탭해 들어가세요</div>
-          </div>
-          <div class="quest-tracker" data-quest-widget role="button" tabindex="0" aria-label="메인 퀘스트 — 탭하면 목표까지 자동 이동"></div>
-          <button type="button" class="mini-frame" id="townMiniBtn" aria-label="마을 큰 지도 열기"><canvas id="townMinimap"></canvas><span class="mini-expand">큰 지도 ⤢</span></button>
-          <div class="quick-dock" id="townQuickDock" aria-label="빠른 이동"></div>
-        </div>
-      </section>
-
-      <!-- 2. 리얼 오픈필드 (타일 도보 필드) -->
-      <section class="screen" data-screen="field" aria-label="리얼 오픈필드">
-        <div class="world-stage" id="fieldStage">
-          <canvas id="fieldCanvas"></canvas>
-          <div class="joystick" id="fieldJoystick" aria-label="오픈필드 이동 조이스틱">
-            <span class="joy-base" aria-hidden="true"></span>
-            <span class="joy-knob" aria-hidden="true"><img src="assets/ui/wait_seal_normal.png" alt=""><i></i></span>
-          </div>
-          <div class="world-top-left">
-            <div class="place-plaque"><span class="place-dot"></span><span id="fieldZoneName">조선 · 한양 성문 밖</span></div>
-            <div class="place-hint" id="fieldHint">성문·포구를 걸어 들어가고, 몬스터 무리는 탭하거나 닿으면 전투!</div>
-          </div>
-          <div class="quest-tracker in-field" data-quest-widget role="button" tabindex="0" aria-label="메인 퀘스트 — 탭하면 목표까지 자동 이동"></div>
-          <button type="button" class="mini-frame wide" id="fieldMiniBtn" aria-label="세계 큰 지도 열기"><canvas id="fieldMinimap"></canvas><span class="mini-expand">큰 지도 ⤢</span></button>
-          <div class="world-legend" aria-label="지도 범례">
-            <span><i class="lg-dot is-city"></i>성문·포구</span>
-            <span><i class="lg-dot is-pack"></i>몬스터 무리</span>
-            <span><i class="lg-dot is-me"></i>내 상단</span>
-          </div>
-          <div class="world-zoom" aria-label="확대 축소">
-            <button type="button" id="btnZoomOut" aria-label="축소">−</button>
-            <button type="button" id="btnZoomIn" aria-label="확대">+</button>
-          </div>
-          <button type="button" class="world-home" id="btnFieldTown">← 한양 마을</button>
-        </div>
-      </section>
-
-      <!-- 2b. 도시 거리 (한양 외 7개 도시 장시 허브) -->
-      <section class="screen" data-screen="city" aria-label="도시 장시">
-        <div class="city-screen">
-          <div class="city-topbar">
-            <button type="button" class="screen-back" id="btnCityBack">← 오픈필드</button>
-            <div class="city-title" id="cityTitle">도시</div>
-            <div class="stat-pill city-gold"><img class="coin-ic" src="assets/ui/coin.png" alt=""><span id="cityGold">0냥</span></div>
-          </div>
-          <div class="city-body" id="cityBody"></div>
-        </div>
-      </section>
-
-      <!-- 3. 전투 (초광각 12인 RTS) -->
-      <section class="screen" data-screen="battle" aria-label="전장 화면">
-        <div class="battle-stage-wrap">
-          <canvas id="battleCanvas"></canvas>
-
-          <div class="battle-overlay-top">
-            <div class="wave-plaque">
-              <span class="wave-plaque-title" id="waveTitle">전장</span>
-              <span class="wave-count" id="waveCount">적 0/0 · 아군 12/12</span>
-            </div>
-            <div class="battle-ctrl-mini">
-              <!-- v0.7 거상식 부대 선택 단축: 1 본캐 · 2 격수 · 3 지원 · 4 전체 (키보드 1~4) -->
-              <div class="squad-quick" id="squadQuick" role="group" aria-label="부대 선택 단축 (키보드 1~4)">
-                <button type="button" class="sq-btn is-on" data-squad="hero" aria-label="1 본캐 선택"><kbd>1</kbd><span>본캐</span></button>
-                <button type="button" class="sq-btn" data-squad="dps" aria-label="2 격수 선택"><kbd>2</kbd><span>격수</span></button>
-                <button type="button" class="sq-btn" data-squad="support" aria-label="3 지원 선택"><kbd>3</kbd><span>지원</span></button>
-                <button type="button" class="sq-btn" data-squad="all" aria-label="4 전체 선택"><kbd>4</kbd><span>전체</span></button>
-              </div>
-              <button type="button" class="a-btn is-small is-on" id="btnAuto">AUTO</button>
-              <button type="button" class="a-btn is-small" id="btnReserve" aria-pressed="false" title="쿨이 돌 때마다 스킬을 자동으로 연사합니다">예약 연사</button>
-              <button type="button" class="a-btn is-small" id="btnSpeed">1×</button>
-            </div>
-          </div>
-
-          <!-- v0.6 우상단 선택 유닛 미니 카드 -->
-          <div class="unit-card lacquer-box" id="unitCard" aria-live="polite">
-            <span class="uc-pf"><img id="ucPf" src="assets/art/portraits/hero_joseon.png" alt=""><i></i></span>
-            <div class="uc-main">
-              <div class="uc-top"><strong id="ucName">지휘</strong><span id="ucCount"></span></div>
-              <div class="uc-bar hp"><i id="ucHpBar"></i></div>
-              <div class="uc-bar mp"><i id="ucMpBar"></i></div>
-              <div class="uc-stats"><span>HP <b id="ucHp">0</b></span><span>MP <b id="ucMp">0</b></span></div>
-              <div class="uc-stats"><span>공격력 <b id="ucAtk">0</b></span><span>방어력 <b id="ucDef">0</b></span></div>
-            </div>
-          </div>
-
-          <!-- v0.6 아이템 획득 팝업(상단 중앙 황동 프레임) + 좌상단 획득 로그 -->
-          <div class="drop-popup" id="dropPopup" aria-hidden="true">
-            <span class="dp-icon"><img id="dropPopupImg" src="assets/art/goods/silk.png" alt=""></span>
-            <span class="dp-name" id="dropPopupName"></span>
-          </div>
-          <div class="battle-log" id="battleLogLine"></div>
-
-          <div class="skill-aim-hint" id="skillAimHint">전장을 탭해 시전하세요</div>
-
-          <!-- 스킬 컷인 (cut_ally 붓 배너 + crit_bg + 초상화) -->
-          <div class="skill-cutin" id="skillCutin" aria-hidden="true">
-            <img class="cut-ribbon" src="assets/ui/cut_ally.png" alt="">
-            <img class="cut-crit" id="cutCrit" src="assets/ui/crit_bg_1.png" alt="">
-            <div class="cut-pf"><img id="cutPortrait" src="assets/art/portraits/hero_joseon.png" alt=""><i class="cut-pf-ring"></i></div>
-            <div class="cut-text">
-              <span class="cut-kicker" id="cutKicker">지휘 스킬</span>
-              <strong id="cutName">포격</strong>
-            </div>
-          </div>
-
-          <div class="battle-banner" id="battleBanner">
-            <div class="banner-card">
-              <div class="banner-seal" id="bannerSeal"><img id="bannerSealImg" src="assets/ui/stamp_win.png" alt=""><span class="banner-seal-text">勝</span></div>
-              <h2 id="bannerTitle">전투 승리</h2>
-              <p id="bannerDesc">전리품과 신용도를 획득했습니다.</p>
-              <div class="banner-rewards" id="bannerRewards"></div>
-              <div class="banner-actions">
-                <button type="button" class="btn-vermilion a-btn" id="btnRetry" style="display:none">다시 도전</button>
-                <button type="button" class="btn-jade a-btn" id="btnContinueHunt">현장으로 복귀</button>
-                <button type="button" class="a-btn" id="btnReturnTown">한양 마을 복귀</button>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="battle-dock">
-          <div class="dock-ornament" aria-hidden="true"><img src="assets/ui/gauge_hero.png" alt=""></div>
-          <div class="dock-row-top">
-            <div class="minimap-box" aria-label="전장 미니맵">
-              <canvas id="minimapCanvas"></canvas>
-            </div>
-            <div class="squad-strip" id="squadStrip" aria-label="아군 부대 슬롯"></div>
-          </div>
-
-          <div class="dock-row-actions">
-            <button type="button" class="cmd-btn" data-cmd="move">
-              <span class="ring-slot"><img class="slot-ic" src="assets/ui/move.png" alt=""><i class="ring-overlay steel"></i></span>
-              <span class="slot-label">이동</span>
-            </button>
-            <button type="button" class="cmd-btn is-active" data-cmd="attack">
-              <span class="ring-slot"><img class="slot-ic" src="assets/ui/attack.png" alt=""><i class="ring-overlay steel"></i></span>
-              <span class="slot-label">공격</span>
-            </button>
-            <button type="button" class="cmd-btn" data-cmd="hold">
-              <span class="ring-slot"><img class="slot-ic" src="assets/ui/defence.png" alt=""><i class="ring-overlay steel"></i></span>
-              <span class="slot-label">정지</span>
-            </button>
-            <button type="button" class="cmd-btn" data-cmd="retreat">
-              <span class="ring-slot"><img class="slot-ic" src="assets/ui/rewind.png" alt=""><i class="ring-overlay steel"></i></span>
-              <span class="slot-label">후퇴</span>
-            </button>
-
-            <div class="dock-divider" aria-hidden="true"></div>
-
-            <button type="button" class="skill-btn" data-skill="barrage">
-              <span class="ring-slot gold"><img class="slot-ic" src="assets/ui/skill.png" alt=""><i class="ring-overlay gold"></i><i class="cd-cover"></i><span class="cd-overlay"></span></span>
-              <span class="slot-label">포격</span>
-            </button>
-            <button type="button" class="skill-btn" data-skill="mpheal">
-              <span class="ring-slot gold"><img class="slot-ic" src="assets/ui/spirit.png" alt=""><i class="ring-overlay gold"></i><i class="cd-cover"></i><span class="cd-overlay"></span></span>
-              <span class="slot-label">기력 파동</span>
-            </button>
-            <button type="button" class="skill-btn" data-skill="heal">
-              <span class="ring-slot gold"><img class="slot-ic" src="assets/ui/sk_support.png" alt=""><i class="ring-overlay gold"></i><i class="cd-cover"></i><span class="cd-overlay"></span></span>
-              <span class="slot-label">치유</span>
-            </button>
-            <button type="button" class="skill-btn" data-skill="rally">
-              <span class="ring-slot gold"><img class="slot-ic" src="assets/ui/command.png" alt=""><i class="ring-overlay gold"></i><i class="cd-cover"></i><span class="cd-overlay"></span></span>
-              <span class="slot-label">화살비</span>
-            </button>
-          </div>
-        </div>
-      </section>
-
-      <!-- 4. 교역 지도 (역참) -->
-      <section class="screen" data-screen="map" aria-label="교역 지도">
-        <div class="map-container">
-          <button type="button" class="screen-back" id="btnMapBack">← 마을로</button>
-          <div class="voyage-pill" id="voyagePill">상단 이동 중</div>
-          <div class="map-board">
-            <img src="assets/worldmap_bg.jpg" alt="동아시아 교역 지도" class="map-img">
-            <svg class="map-svg-layer" id="mapSvg" viewBox="0 0 100 100" preserveAspectRatio="none"></svg>
-            <div id="mapRegions"></div>
-            <div id="mapPins"></div>
-          </div>
-
-          <div class="map-sheet a-scroll">
-            <div class="map-sheet-head">
-              <h3 id="mapCityName">조선 · 한양</h3>
-              <span class="origin-tag" id="mapCitySpec">한지</span>
-            </div>
-            <div class="map-sheet-meta" id="mapCityMeta">특산: 한지 · 수요: 비단 필</div>
-            <div class="map-sheet-actions">
-              <button type="button" class="a-btn" id="btnGoTownFromMap">한양 마을로</button>
-              <button type="button" class="btn-jade a-btn" id="btnSailCity">상단 출항</button>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- 5. 상단 교역소 · 상재 · 장비 단련 · 용병 고용 · 좌판 -->
-      <section class="screen" data-screen="exchange" aria-label="상단 교역소">
-        <div class="exchange-topbar" id="exchangeTopbar">
-          <button type="button" class="screen-back" id="btnExchangeBack">← 마을로</button>
-          <div class="ex-tabs" id="exTabs">
-            <button type="button" class="ex-tab is-active" data-extab="goods">교역품</button>
-            <button type="button" class="ex-tab" data-extab="junk">상재 판매</button>
-            <button type="button" class="ex-tab" data-extab="upgrades">장비 단련</button>
-            <button type="button" class="ex-tab" data-extab="hires">용병 고용</button>
-            <button type="button" class="ex-tab" data-extab="stall">좌판</button>
-          </div>
-          <span class="ex-place" id="exPlace">한양 장시</span>
-        </div>
-        <div class="exchange-wrap" id="exchangeWrap">
-          <div class="ex-panel ex-panel-list a-panel" id="exPanelList">
-            <div class="ex-list-head" id="exListHead"></div>
-            <div class="goods-grid" id="goodsGrid"></div>
-          </div>
-          <div class="ex-panel ex-panel-detail a-panel" id="exPanelDetail"></div>
-        </div>
-      </section>
-    </main>
-
-    <!-- v0.6 클래식 3단 하단 HUD (마을·오픈필드 공통): LV·냥·무게 | 채팅 바 | 퀵 아이콘 -->
-    <div class="world-hud" id="worldHud" aria-label="하단 상태·채팅·퀵메뉴">
-      <div class="wh-status">
-        <span class="wh-lv">LV.<b id="whLv">1</b></span>
-        <span class="wh-gold"><img class="coin-ic" src="assets/ui/coin.png" alt=""><b id="whGold">0</b>냥</span>
-        <span class="wh-weight">무게 <b id="whWeight">8</b>/100근</span>
-      </div>
-      <div class="wh-chat">
-        <div class="wh-chat-tabs" id="whChatTabs">
-          <button type="button" class="wh-chat-tab is-active" data-chattab="general">일반</button>
-          <button type="button" class="wh-chat-tab" data-chattab="guild">상단</button>
-          <button type="button" class="wh-chat-tab" data-chattab="party">파티</button>
-        </div>
-        <div class="wh-chat-line" id="whChatLine">한양 장시에 오신 것을 환영합니다.</div>
-      </div>
-      <div class="wh-quick" id="whQuick">
-        <button type="button" class="wh-quick-btn" data-whact="bag" aria-label="가방·장비"><img src="assets/ui/merit.png" alt=""><span>가방/장비</span></button>
-        <button type="button" class="wh-quick-btn" data-whact="quest" aria-label="퀘스트 자동 이동"><img src="assets/ui/flag.png" alt=""><span>퀘스트</span></button>
-        <button type="button" class="wh-quick-btn" data-whact="map" aria-label="큰 지도"><img src="assets/ui/range.png" alt=""><span>지도</span></button>
-        <button type="button" class="wh-quick-btn" data-whact="merc" aria-label="용병"><img src="assets/ui/camp.png" alt=""><span>용병</span></button>
-        <button type="button" class="wh-quick-btn" data-whact="menu" aria-label="설정"><img src="assets/ui/command.png" alt=""><span>설정</span></button>
-      </div>
-    </div>
-
-    <!-- 메인 퀘스트 튜토리얼 말풍선 (dialogue_box) -->
-    <div class="quest-tutorial" id="questTutorial" aria-hidden="true">
-      <div class="qt-dialogue">
-        <span class="qt-pf"><img id="qtPortrait" src="assets/art/portraits/hero_joseon.png" alt=""><i></i></span>
-        <div class="qt-text">
-          <span class="qt-kicker" id="qtKicker">튜토리얼</span>
-          <strong id="qtTitle">이동 익히기</strong>
-          <p id="qtBody"></p>
-        </div>
-        <button type="button" class="a-btn is-small" id="qtClose">확인</button>
-      </div>
-    </div>
-
-    <!-- v0.6 가방 · 장비 모달 -->
-    <div class="gear-modal" id="gearModal" aria-hidden="true">
-      <div class="gear-card lacquer-box">
-        <div class="gear-head">
-          <div class="gear-title"><span class="gear-kicker">상단 수첩</span><h3>가방 · 장비</h3></div>
-          <button type="button" class="a-btn is-small" id="gearClose">창닫기</button>
-        </div>
-        <div class="gear-top">
-          <div class="gear-hero">
-            <span class="gear-pf"><img id="gearPfImg" src="assets/art/portraits/hero_joseon.png" alt=""><img class="gear-pf-frame" src="assets/ui/portrait_frame.png" alt=""></span>
-            <div class="gear-hero-info">
-              <strong id="gearName">상단</strong>
-              <span class="gear-lv">LV. <b id="gearLv">1</b> · <span id="gearNation">조선</span></span>
-              <div class="gear-bar hp"><i id="gearHpBar"></i></div><span class="gear-bar-txt" id="gearHpTxt">HP 340 / 340</span>
-              <div class="gear-bar mp"><i id="gearMpBar"></i></div><span class="gear-bar-txt" id="gearMpTxt">MP 100 / 100</span>
-            </div>
-          </div>
-          <div class="gear-slots" id="gearSlots"></div>
-        </div>
-        <div class="gear-bag-head"><span>가방</span><span class="gear-weight">무게 <b id="gearWeight">0</b> / 100근</span></div>
-        <div class="gear-bag" id="gearBag"></div>
-        <div class="gear-tip" id="gearTip">
-          <div class="gear-tip-empty">가방의 아이템을 탭하면 공격력·방어력·요구 레벨·무게·특수효과를 볼 수 있습니다</div>
-        </div>
-        <div class="gear-actions"><button type="button" class="a-btn" id="gearClose2">창닫기</button></div>
-      </div>
-    </div>
-
-    <!-- 미니맵 클릭 → 큰 지도 검색 모달 (worldmap_bg.jpg 전용) -->
-    <div class="bigmap-modal" id="bigMapModal" aria-hidden="true">
-      <div class="bigmap-card a-scroll">
-        <div class="bigmap-head">
-          <div class="bigmap-title"><span class="bigmap-kicker">만상록 큰 지도</span><h3>천하 교역 지도</h3></div>
-          <div class="bm-tabs" id="bmTabs" role="tablist" aria-label="지도 필터">
-            <button type="button" class="bm-tab is-active" data-bmtab="town">마을</button>
-            <button type="button" class="bm-tab" data-bmtab="goods">교역품</button>
-            <button type="button" class="bm-tab" data-bmtab="hunt">사냥터</button>
-            <button type="button" class="bm-tab" data-bmtab="npc">NPC/임무</button>
-            <button type="button" class="bm-tab" data-bmtab="me">내 위치</button>
-          </div>
-          <button type="button" class="a-btn is-small" id="bigMapClose">창닫기</button>
-        </div>
-        <div class="bm-body">
-          <div class="bm-map-wrap">
-            <div class="bigmap-stage" id="bigMapStage"><canvas id="bigMapCanvas"></canvas></div>
-            <div class="bm-zoom"><button type="button" id="bmZoomIn" aria-label="지도 확대">+</button><button type="button" id="bmZoomOut" aria-label="지도 축소">−</button></div>
-            <div class="bm-map-hint" id="bigMapHint">핀을 탭하거나 오른쪽 목록에서 고르면 실제 오픈필드로 자동 도보 이동합니다</div>
-          </div>
-          <aside class="bm-side">
-            <div class="bm-search"><input id="bigMapSearch" type="text" placeholder="도시·특산물·사냥터·NPC 검색" autocomplete="off" spellcheck="false"></div>
-            <div class="bm-count" id="bigMapCount"></div>
-            <div class="bm-list" id="bigMapList"></div>
-            <div class="bigmap-foot"><span class="bigmap-tip" id="bigMapTip"></span></div>
-          </aside>
-        </div>
-      </div>
-    </div>
-
-    <!-- 마을 핫스팟 시트 (주막·채집·메뉴) -->
-    <div class="sheet-backdrop" id="sheetBackdrop"></div>
-    <aside class="town-sheet" id="townSheet" aria-hidden="true">
-      <div class="town-sheet-inner a-panel">
-        <header class="sheet-head">
-          <div>
-            <div class="sheet-kicker" id="sheetKicker"></div>
-            <h3 id="sheetTitle"></h3>
-          </div>
-          <button type="button" class="sheet-close a-btn is-small" id="sheetClose">닫기</button>
-        </header>
-        <div class="sheet-body" id="sheetBody"></div>
-      </div>
-    </aside>
+    <button id="btnGuideMove" class="wood-btn gold">수행원에게 이동</button>
   </div>
 
-  <!-- 가로 화면 안내 (모바일 세로 모드) -->
-  <div class="rotate-overlay" id="rotateOverlay" role="alert">
-    <div class="rotate-card a-panel">
-      <svg class="rotate-icon" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <rect x="22" y="12" width="22" height="38" rx="4"/>
-        <circle cx="33" cy="44" r="1.6" fill="currentColor" stroke="none"/>
-        <path d="M12 26a22 22 0 0 1 8-12"/>
-        <path d="M10 18l2 8 8-2"/>
-        <path d="M52 38a22 22 0 0 1-8 12"/>
-        <path d="M54 46l-2-8-8 2"/>
-      </svg>
-      <div class="rotate-title">화면을 가로로 돌려 주세요</div>
-      <div class="rotate-sub">만상록은 가로 화면에 맞춰져 있습니다</div>
+  <!-- 상단 우측: 마름모 미니맵 + 작은 버튼 -->
+  <div id="townTopRight">
+    <div id="minimapWrap" class="diamond-wrap">
+      <canvas id="minimapTown" width="176" height="132"></canvas>
+    </div>
+    <div id="topBtns">
+      <button id="btnCodex" class="wood-btn small">도감</button>
+      <button id="btnSound" class="wood-btn small">소리 끔</button>
     </div>
   </div>
 
-  <div class="fade-overlay" id="fadeOverlay"></div>
-  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <!-- 좌하단: 가상 조이스틱 -->
+  <div id="joystick" class="joy"><div id="joyRing"></div><div id="joyKnob"></div></div>
+
+  <!-- 하단 바 (마을) -->
+  <div id="townBar" class="bottom-bar">
+    <div class="bar-block">
+      <div class="bar-line"><span class="bar-lbl">HP</span><div class="vbar"><i id="hpFill"></i></div><span id="hpTxt" class="bar-num">420 / 420</span></div>
+      <div class="bar-line"><span class="bar-lbl">MP</span><div class="vbar mp"><i id="mpFill"></i></div><span id="mpTxt" class="bar-num">80 / 80</span></div>
+    </div>
+    <div class="bar-name"><b id="heroName">상단주</b><span id="heroLv">Lv.12</span><span id="coinTxt">은화 0냥</span></div>
+    <div class="menu-btns">
+      <button class="wood-btn bar-btn" data-menu="menu">메뉴</button>
+      <button class="wood-btn bar-btn" data-menu="codex">도감</button>
+      <button class="wood-btn bar-btn" data-menu="bag">가방</button>
+      <button class="wood-btn bar-btn" data-menu="party">일행</button>
+    </div>
+  </div>
+
+  <!-- 전투 HUD -->
+  <div id="battleHud" class="hidden">
+    <div id="battleTop">
+      <div id="battleTopRow">
+        <div id="battleTimer" class="wood-panel thin"><span class="bt-lbl">전투</span><span id="battleTimerTxt">00:00</span></div>
+        <div id="battleBuffBar"></div>
+      </div>
+      <div id="battleTitle" class="wood-panel thin"><span id="battlePackName">회색 늑대 무리</span><span id="battleKills">0 / 10</span></div>
+      <div id="battleDropLog"></div>
+    </div>
+    <!-- 상단 중앙: 처치 드랍 팝업 (황동 프레임) -->
+    <div id="dropPopup" class="hidden"><i class="dp-gem">◆</i><span id="dropPopupTxt"></span><i class="dp-gem">◆</i></div>
+    <div id="battleBottom">
+      <div class="b-mini diamond-wrap"><canvas id="minimapBattle" width="176" height="132"></canvas></div>
+      <div class="b-portraits" id="slotBar"></div>
+      <div class="b-cmds" id="cmdBar">
+        <button class="cmd-btn" data-cmd="attack"    title="공격 (선택 부대가 가장 가까운 적을 공격)"><img src="assets/icons/attack.png" alt=""><span>공격</span></button>
+        <button class="cmd-btn" data-cmd="move"      title="이동 (이동할 지점을 누르세요)"><img src="assets/icons/move.png" alt=""><span>이동</span></button>
+        <button class="cmd-btn" data-cmd="stop"      title="정지"><img src="assets/icons/rally.png" alt=""><span>정지</span></button>
+        <button class="cmd-btn" data-cmd="rally"     title="집결 (주인공 곁으로)"><img src="assets/icons/bow.png" alt=""><span>집결</span></button>
+        <button class="cmd-btn" data-cmd="spell"     title="주박청음 — 마법 저항 감소"><img src="assets/icons/spell.png" alt=""><span>주박청음</span></button>
+        <button class="cmd-btn" data-cmd="break"     title="허영갑주 — 타격 저항 감소"><img src="assets/icons/break.png" alt=""><span>허영갑주</span></button>
+        <button class="cmd-btn" data-cmd="volley"    title="예약 연사 (각궁수 3연사)"><img src="assets/icons/volley.png" alt=""><span>예약연사</span></button>
+        <button class="cmd-btn" data-cmd="auto"      title="AUTO 자동 전투"><img src="assets/icons/auto.png" alt=""><span>AUTO</span></button>
+      </div>
+    </div>
+    <div id="squadTabs">
+      <button class="squad-tab" data-squad="1">1부대 창잡이</button>
+      <button class="squad-tab" data-squad="2">2부대 각궁수</button>
+      <button class="squad-tab" data-squad="3">3부대 승려·도술사</button>
+      <button class="squad-tab" data-squad="4">4부대 주인공·짐꾼</button>
+      <button class="squad-tab" data-squad="0">전체</button>
+    </div>
+    <!-- 우상단: 선택된 유닛 상세 카드 (초상화 + HP/MP/공격력/방어력) -->
+    <div id="battleHero" class="unit-card">
+      <img id="ucPortrait" src="assets/portraits/hero.png" alt="">
+      <div class="uc-info">
+        <div class="uc-head"><b id="ucName">상단주</b><span id="ucLv">Lv.12</span></div>
+        <div class="uc-row"><span class="uc-lbl">HP</span><div class="vbar"><i id="ucHp"></i></div><em id="ucHpTxt">420</em></div>
+        <div class="uc-row"><span class="uc-lbl">MP</span><div class="vbar mp"><i id="ucMp"></i></div><em id="ucMpTxt">80</em></div>
+        <div class="uc-stats"><span>공격력 <b id="ucAtk">26</b></span><span>방어력 <b id="ucDef">22</b></span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 대화 상자 -->
+  <div id="dialog" class="hidden">
+    <img id="dlgPortrait" src="assets/portraits/spearman.png" alt="">
+    <div class="dlg-body">
+      <div id="dlgName" class="dlg-name">수행원</div>
+      <div id="dlgText" class="dlg-text"></div>
+    </div>
+    <button id="dlgNext" class="wood-btn gold">계속</button>
+  </div>
+
+  <!-- 전투 결과 -->
+  <div id="resultPanel" class="hidden wood-panel">
+    <div id="resultTitle" class="res-title">승리</div>
+    <div id="resultBody" class="res-body"></div>
+    <div class="res-btns">
+      <button id="btnResultTown" class="wood-btn gold">한양 들판으로</button>
+    </div>
+  </div>
+
+  <!-- 도감 (3단 백과) 모달 -->
+  <div id="codex" class="hidden">
+    <div class="codex-frame wood-panel">
+      <div class="codex-head">
+        <span class="codex-title">만상록 도감</span>
+        <div class="codex-tabs">
+          <button class="cx-tab active" data-tab="monster">몬스터 도감</button>
+          <button class="cx-tab" data-tab="merc">용병·장수 도감</button>
+          <button class="cx-tab" data-tab="equip">장비 도감</button>
+        </div>
+        <button id="codexClose" class="wood-btn small">닫기 ✕</button>
+      </div>
+      <div class="codex-body">
+        <div id="cxList" class="cx-list"></div>
+        <div id="cxDetail" class="cx-detail"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 토스트 -->
+  <div id="toast"></div>
+
+  <!-- 세로 회전 안내 -->
+  <div id="rotateOverlay">
+    <div class="rot-icon">⟳</div>
+    <div class="rot-title">가로로 돌려 주세요</div>
+    <div class="rot-sub">만상록은 가로 화면 전용입니다.</div>
+  </div>
 </div>
 
-<script src="data.js"></script>
-<script src="art.js"></script>
-<script src="joystick.js"></script>
-<script src="sprites.js"></script>
-<script src="battle.js"></script>
-<script src="town.js"></script>
-<script src="field.js"></script>
-<script src="quest.js"></script>
-<script src="bigmap.js"></script>
-<script src="app.js"></script>
+<script>
+  // First-touch silent policy: count AudioContext constructions (must stay 0 until the user turns sound on).
+  window.__audioCtxCount = 0;
+  (function () {
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    function Wrapped() { window.__audioCtxCount++; return new AC(...arguments); }
+    Wrapped.prototype = AC.prototype;
+    window.AudioContext = Wrapped;
+    window.webkitAudioContext = Wrapped;
+  })();
+</script>
+<script src="vendor/phaser.min.js"></script>
+<script src="js/data.js"></script>
+<script src="js/util.js"></script>
+<script src="js/eightdir.js"></script>
+<script src="js/hud.js"></script>
+<script src="js/codex.js"></script>
+<script src="js/town.js"></script>
+<script src="js/battle.js"></script>
+<script src="js/main.js"></script>
 </body>
 </html>

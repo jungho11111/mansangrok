@@ -1,0 +1,240 @@
+{
+ "name": "mansangrok_hero_attack_8dir",
+ "source": "Quaternius Universal Base Characters + Universal Animation Library (Sword/Walk/Idle) + Modular Character Outfits-Fantasy (Peasant), CC0 1.0; 조선 갓·장창은 절차 생성",
+ "sheet": "hero_attack.png",
+ "cell": [
+  160,
+  160
+ ],
+ "grid": {
+  "cols": 6,
+  "rows": 8
+ },
+ "row_order": [
+  "S",
+  "SW",
+  "W",
+  "NW",
+  "N",
+  "NE",
+  "E",
+  "SE"
+ ],
+ "row_deg_camera_azimuth_clockwise_from_south": [
+  0,
+  45,
+  90,
+  135,
+  180,
+  225,
+  270,
+  315
+ ],
+ "anchor_px": {
+  "S": [
+   80.0,
+   116.7
+  ],
+  "SW": [
+   80.0,
+   116.7
+  ],
+  "W": [
+   80.0,
+   116.7
+  ],
+  "NW": [
+   80.0,
+   116.7
+  ],
+  "N": [
+   80.0,
+   116.7
+  ],
+  "NE": [
+   80.0,
+   116.7
+  ],
+  "E": [
+   80.0,
+   116.7
+  ],
+  "SE": [
+   80.0,
+   116.7
+  ]
+ },
+ "anchor_desc": "발 접지점(월드 원점)의 셀 픽셀 좌표 [x,y] (좌상단 원점). 모든 프레임·방향 동일.",
+ "projection": {
+  "type": "orthographic",
+  "elevation_deg": 33.0,
+  "ortho_scale_world_units": 3.4
+ },
+ "action": "Sword_Attack",
+ "source_frames_24fps": [
+  0,
+  6,
+  10,
+  13,
+  17,
+  24
+ ],
+ "playback_fps": 10,
+ "loop": false,
+ "transparent_bg": true,
+ "manifests": {
+  "walk": {
+   "sheet": "hero_walk.png",
+   "cols": 8,
+   "rows": 8,
+   "anchor_px": {
+    "S": [
+     80.0,
+     124.89
+    ],
+    "SW": [
+     80.0,
+     124.89
+    ],
+    "W": [
+     80.0,
+     124.89
+    ],
+    "NW": [
+     80.0,
+     124.89
+    ],
+    "N": [
+     80.0,
+     124.89
+    ],
+    "NE": [
+     80.0,
+     124.89
+    ],
+    "E": [
+     80.0,
+     124.89
+    ],
+    "SE": [
+     80.0,
+     124.89
+    ]
+   },
+   "action": "Walk_Loop",
+   "frames_24fps": [
+    0,
+    4,
+    8,
+    12,
+    16,
+    20,
+    24,
+    28
+   ],
+   "fps": 10,
+   "ortho_scale": 2.78,
+   "world_scale_correction": 1.0
+  },
+  "idle": {
+   "sheet": "hero_idle.png",
+   "cols": 4,
+   "rows": 8,
+   "anchor_px": {
+    "S": [
+     80.0,
+     124.89
+    ],
+    "SW": [
+     80.0,
+     124.89
+    ],
+    "W": [
+     80.0,
+     124.89
+    ],
+    "NW": [
+     80.0,
+     124.89
+    ],
+    "N": [
+     80.0,
+     124.89
+    ],
+    "NE": [
+     80.0,
+     124.89
+    ],
+    "E": [
+     80.0,
+     124.89
+    ],
+    "SE": [
+     80.0,
+     124.89
+    ]
+   },
+   "action": "Idle_Loop",
+   "frames_24fps": [
+    0,
+    15,
+    30,
+    45
+   ],
+   "fps": 6,
+   "ortho_scale": 2.78,
+   "world_scale_correction": 1.0
+  },
+  "attack": {
+   "sheet": "hero_attack.png",
+   "cols": 6,
+   "rows": 8,
+   "anchor_px": {
+    "S": [
+     80.0,
+     116.7
+    ],
+    "SW": [
+     80.0,
+     116.7
+    ],
+    "W": [
+     80.0,
+     116.7
+    ],
+    "NW": [
+     80.0,
+     116.7
+    ],
+    "N": [
+     80.0,
+     116.7
+    ],
+    "NE": [
+     80.0,
+     116.7
+    ],
+    "E": [
+     80.0,
+     116.7
+    ],
+    "SE": [
+     80.0,
+     116.7
+    ]
+   },
+   "action": "Sword_Attack",
+   "frames_24fps": [
+    0,
+    6,
+    10,
+    13,
+    17,
+    24
+   ],
+   "fps": 10,
+   "ortho_scale": 3.4,
+   "world_scale_correction": 1.223
+  }
+ }
+}

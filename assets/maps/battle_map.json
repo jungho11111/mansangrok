@@ -1,0 +1,30 @@
+{
+ "name": "밭고랑 들판",
+ "tile": 64,
+ "cols": 28,
+ "rows": 16,
+ "width": 1792,
+ "height": 1024,
+ "terrain": [
+  "gffffffggggggggggggggfffffff",
+  "gffffffggggggggggggggfffffff",
+  "gffffffggggggggggggggfffffff",
+  "gffffffggggggggggggggfffffff",
+  "gffffffggggggggggggggfffffff",
+  "gffffffggggggggggggggggggggg",
+  "gggggggggggggggggggggggggggg",
+  "gggggggggggggggggggggggggggg",
+  "gggggggggggggggggggggggggggg",
+  "gggggggggggggggggggggggggggg",
+  "ggggggggggggggggggggggffffff",
+  "gffffffgggggggggggggggffffff",
+  "gffffffgggggggggggggggffffff",
+  "gffffffgggggggggggggggffffff",
+  "gffffffgggggggggggggggffffff",
+  "gffffffgggggggggggggggffffff"
+ ],
+ "camera": {
+  "x": 896,
+  "y": 512
+ }
+}

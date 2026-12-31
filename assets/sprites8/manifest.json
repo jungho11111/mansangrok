@@ -1,0 +1,8 @@
+{
+  "_doc": "8방향 스프라이트 시트 매니페스트. BootScene.init() 이 자동으로 불러 preload→attach 한다. key+anim 조합마다 시트 1장(png+json).",
+  "sheets": [
+    { "key": "hero", "anim": "walk",   "png": "assets/sprites8/hero_walk.png",   "json": "assets/sprites8/hero_walk.json" },
+    { "key": "hero", "anim": "idle",   "png": "assets/sprites8/hero_idle.png",   "json": "assets/sprites8/hero_idle.json" },
+    { "key": "hero", "anim": "attack", "png": "assets/sprites8/hero_attack.png", "json": "assets/sprites8/hero_attack.json" }
+  ]
+}
